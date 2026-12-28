@@ -8,6 +8,9 @@ const MAXED = { bulletSpeed: 340, maxBullets: 40, fireCooldown: 0.01, bulletLife
 const job = JSON.parse(process.argv[2]);
 const ALL = ['balanced', 'attack', 'defense', 'sniper', 'trapper', 'ambusher', 'collector', 'trickster', 'hunter', 'vulture', 'ghost', 'flexer'];
 
+import { readFileSync } from 'node:fs';
+// A patch may name a model file: { set: { riskModelFile: 'path.json' } } loads it as P.riskModel.
+for (const side of ['a', 'b']) { const st = job[side] && job[side].set; if (st && st.riskModelFile) { st.riskModel = JSON.parse(readFileSync(st.riskModelFile, 'utf8')); delete st.riskModelFile; } }
 function apply(P, patch) {
   if (!patch) return;
   for (const [k, f] of Object.entries(patch.mul || {})) {

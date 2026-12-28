@@ -19,7 +19,11 @@ const SCEN = [
 ];
 const ALL = ['balanced', 'attack', 'defense', 'sniper', 'trapper', 'ambusher', 'collector', 'trickster', 'hunter', 'vulture', 'ghost', 'flexer'];
 
-function collect(seed0, n, out) {
+function collect(seed0, n, out, patchJson) {
+  // On-policy: the bots play with the patch (e.g. the current best learned model switched on).
+  const patch = patchJson ? JSON.parse(patchJson) : null;
+  if (patch && patch.riskModelFile) { patch.riskModel = JSON.parse(readFileSync(patch.riskModelFile, 'utf8')); delete patch.riskModelFile; }
+  if (patch) { const _nr = Match.prototype.newRound; Match.prototype.newRound = function () { _nr.call(this); for (const b of this.bots) if (b) Object.assign(b.P, patch); }; }
   let cur = null;
   const _act = Agent.prototype.act;
   Agent.prototype.act = function (w) { this.riskLog = true; cur = { id: this.id, tick: w.tick }; try { return _act.call(this, w); } finally { cur = null; } };
@@ -112,7 +116,64 @@ function train(files) {
   console.log('wrote src/bots/agent/risk-model.js');
 }
 
+// fit <model.json> <hidden e.g. 32,16> <data files...>: multi-layer network, Adam, matches held out by seed.
+// Prints one JSON line { auc, ll, n } for the held-out fifth.
+function fit(outFile, hidden, files) {
+  let X = [], Y = [], G = [];
+  for (const f of files) { const d = JSON.parse(readFileSync(f, 'utf8')); for (let i = 0; i < d.X.length; i++) { X.push(d.X[i]); Y.push(d.Y[i]); G.push(f + ':' + d.G[i]); } }
+  const F = RISK_FEATURES, sizes = [F, ...hidden.split(',').map(Number), 1];
+  const groups = [...new Set(G)], test = new Set(groups.filter((g, i) => i % 5 === 4)), tr = [], te = [];
+  for (let i = 0; i < X.length; i++) (test.has(G[i]) ? te : tr).push(i);
+  const mu = Array(F).fill(0), sd = Array(F).fill(0);
+  for (const i of tr) for (let j = 0; j < F; j++) mu[j] += X[i][j] / tr.length;
+  for (const i of tr) for (let j = 0; j < F; j++) sd[j] += (X[i][j] - mu[j]) ** 2 / tr.length;
+  for (let j = 0; j < F; j++) sd[j] = Math.sqrt(sd[j]) || 1;
+  let seed = 11 + hidden.length; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648 - 0.5);
+  const L = [];
+  for (let l = 0; l + 1 < sizes.length; l++) { const nIn = sizes[l], n = sizes[l + 1], sc = 2 / Math.sqrt(nIn); L.push({ w: Float64Array.from({ length: n * nIn }, () => rnd() * sc), b: new Float64Array(n), nIn, n }); }
+  const posRate = tr.reduce((a, i) => a + Y[i], 0) / tr.length; L[L.length - 1].b[0] = Math.log(posRate / (1 - posRate));
+  const wPos = Math.min(10, (1 - posRate) / posRate) ** 0.5;
+  const opt = L.map((l) => ({ mw: new Float64Array(l.w.length), vw: new Float64Array(l.w.length), mb: new Float64Array(l.n), vb: new Float64Array(l.n), gw: new Float64Array(l.w.length), gb: new Float64Array(l.n) }));
+  const acts = sizes.map((n) => new Float64Array(n)), dels = sizes.map((n) => new Float64Array(n));
+  const fwd = (x) => { const a0 = acts[0]; for (let j = 0; j < F; j++) a0[j] = (x[j] - mu[j]) / sd[j]; for (let l = 0; l < L.length; l++) { const { w, b, nIn, n } = L[l], xi = acts[l], y = acts[l + 1], last = l === L.length - 1; for (let h = 0; h < n; h++) { let s = b[h]; const o = h * nIn; for (let j = 0; j < nIn; j++) s += w[o + j] * xi[j]; y[h] = last ? s : Math.tanh(s); } } return 1 / (1 + Math.exp(-acts[L.length][0])); };
+  const evalSet = (S) => { const p = S.map((i) => fwd(X[i])), y = S.map((i) => Y[i]); let ll = 0; for (let i = 0; i < p.length; i++) ll -= y[i] ? Math.log(p[i] + 1e-9) : Math.log(1 - p[i] + 1e-9); return { auc: auc(p, y), ll: ll / Math.max(1, p.length) }; };
+  const lr = 0.002, B = 256, EP = +(process.env.EPOCHS || 20);
+  let step = 0, best = null, bestAuc = -1;
+  const val = te.filter((_, k) => k % 2 === 0), hold = te.filter((_, k) => k % 2 === 1);
+  for (let ep = 0; ep < EP; ep++) {
+    for (let i = tr.length - 1; i > 0; i--) { const j = Math.floor((rnd() + 0.5) * (i + 1)); const t = tr[i]; tr[i] = tr[j]; tr[j] = t; }
+    for (let s0 = 0; s0 < tr.length; s0 += B) {
+      for (const o of opt) { o.gw.fill(0); o.gb.fill(0); }
+      let n = 0;
+      for (let q = s0; q < Math.min(tr.length, s0 + B); q++) {
+        const i = tr[q], p = fwd(X[i]); n++;
+        dels[L.length][0] = (p - Y[i]) * (Y[i] ? wPos : 1);
+        for (let l = L.length - 1; l >= 0; l--) {
+          const { w, nIn, n: nn } = L[l], o = opt[l], xi = acts[l], d = dels[l + 1], dn = dels[l];
+          for (let h = 0; h < nn; h++) { const dh = d[h]; o.gb[h] += dh; const off = h * nIn; for (let j = 0; j < nIn; j++) o.gw[off + j] += dh * xi[j]; }
+          if (l > 0) for (let j = 0; j < nIn; j++) { let s = 0; for (let h = 0; h < nn; h++) s += w[h * nIn + j] * d[h]; dn[j] = s * (1 - xi[j] * xi[j]); }
+        }
+      }
+      step++;
+      const c1 = 1 - 0.9 ** step, c2 = 1 - 0.999 ** step;
+      for (let l = 0; l < L.length; l++) {
+        const P = L[l], o = opt[l];
+        for (let k = 0; k < P.w.length; k++) { const g = o.gw[k] / n + 3e-5 * P.w[k]; o.mw[k] = 0.9 * o.mw[k] + 0.1 * g; o.vw[k] = 0.999 * o.vw[k] + 0.001 * g * g; P.w[k] -= (lr * o.mw[k] / c1) / (Math.sqrt(o.vw[k] / c2) + 1e-8); }
+        for (let k = 0; k < P.n; k++) { const g = o.gb[k] / n; o.mb[k] = 0.9 * o.mb[k] + 0.1 * g; o.vb[k] = 0.999 * o.vb[k] + 0.001 * g * g; P.b[k] -= (lr * o.mb[k] / c1) / (Math.sqrt(o.vb[k] / c2) + 1e-8); }
+      }
+    }
+    // Early stopping on half the held-out matches; the other half gives the honest score.
+    const v = evalSet(val).auc;
+    if (v > bestAuc) { bestAuc = v; best = L.map((l) => ({ w: Array.from(l.w, (x) => +x.toFixed(5)), b: Array.from(l.b, (x) => +x.toFixed(5)) })); }
+  }
+  for (let l = 0; l < L.length; l++) { L[l].w = Float64Array.from(best[l].w); L[l].b = Float64Array.from(best[l].b); }
+  const h = evalSet(hold);
+  writeFileSync(outFile, JSON.stringify({ layers: best, mu: mu.map((v) => +v.toFixed(5)), sd: sd.map((v) => +v.toFixed(5)), hidden, n: X.length, auc: +h.auc.toFixed(4) }));
+  console.log(JSON.stringify({ auc: +h.auc.toFixed(4), ll: +h.ll.toFixed(4), n: X.length, pos: Y.filter(Boolean).length, hidden }));
+}
+
 const [cmd, ...a] = process.argv.slice(2);
-if (cmd === 'collect') collect(+a[0], +a[1], a[2]);
+if (cmd === 'collect') collect(+a[0], +a[1], a[2], a[3]);
+else if (cmd === 'fit') fit(a[0], a[1], a.slice(2));
 else if (cmd === 'train') train(a);
 else console.log('usage: collect <seed> <n> <out> | train <files...>');

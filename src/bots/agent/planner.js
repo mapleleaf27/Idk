@@ -205,7 +205,7 @@ export class Planner {
       if (P.wLearn > 0) {
         // Learned danger re-ranks the best safe-looking moves before the escape check picks among them.
         const rf = this.rf || (this.rf = new Float64Array(RISK_FEATURES));
-        for (const r of pool) { if (r.coll < 0) { cands.push({ ...r, cost: r.cost + P.wLearn * riskPredict(riskFeatures(this, r.x, r.y, H, ctx.nav, rf)) }); } if (cands.length >= (P.learnPool || 20)) break; }
+        for (const r of pool) { if (r.coll < 0) { cands.push({ ...r, cost: r.cost + P.wLearn * riskPredict(riskFeatures(this, r.x, r.y, H, ctx.nav, rf), P.riskModel || undefined) }); } if (cands.length >= (P.learnPool || 20)) break; }
         cands.sort((a, b) => a.cost - b.cost); cands = cands.slice(0, P.escapeTop);
       } else for (const r of pool) { if (r.coll < 0) cands.push(r); if (cands.length >= P.escapeTop) break; }
       if (!cands.includes(best)) cands.push(best);
