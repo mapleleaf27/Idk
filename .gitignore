@@ -1,3 +1,5 @@
 node_modules/
 bench/out/*.tmp
 rl-data/
+tools/rl-models/*
+!tools/rl-models/best.json
