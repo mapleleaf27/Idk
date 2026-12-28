@@ -73,7 +73,7 @@ while (Date.now() < STOP && Date.now() < CHUNK) {
     }
     if (!pick) { st.cur = null; save(); continue; }
     const w0 = st.best ? st.best.wLearn : 20000, p0 = st.best ? st.best.learnPool : 20;
-    const ws = [w0, w0 * 0.5, w0 * 2, w0 * 4], ps = [p0, 20, 40, 80];
+    const ws = [w0, w0 * 0.1, w0 * 0.25, w0 * 0.5, w0 * 0.15, w0 * 2], ps = [p0, 20, 40, 80];
     c.cand = { file: pick.file, auc: pick.auc, shape: pick.shape, wLearn: ws[c.it % ws.length], learnPool: ps[Math.floor(c.it / 2) % ps.length] };
     c.phase = 'ab1'; save();
   }
