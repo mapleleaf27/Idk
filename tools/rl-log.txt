@@ -28,3 +28,6 @@
 2026-12-28T14:05   network 96,48,24: held-out AUC 0.8003 on 1325897 samples
 2026-12-28T14:11 iteration 6: network 48 (AUC 0.803), weight 20000, re-rank 80: stage 1 -17 (32/48 vs 45/44) rejected
 2026-12-28T14:23 start: stop 2027-01-04T08:00:00.000Z, best none (original bots)
+2026-12-28T14:43 iteration 7: collected 48 matches with the original bots
+2026-12-28T14:45   network 32,16: held-out AUC 0.8166 on 1319313 samples
+2026-12-28T14:50   network 64,32: held-out AUC 0.8155 on 1319313 samples
