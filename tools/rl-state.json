@@ -1,0 +1,12 @@
+{
+ "it": 1,
+ "seed": 5048,
+ "abSeed": 20000,
+ "best": null,
+ "cur": {
+  "it": 1,
+  "phase": "collect"
+ },
+ "accepted": [],
+ "history": []
+}
