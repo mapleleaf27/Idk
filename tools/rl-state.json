@@ -1,18 +1,11 @@
 {
- "it": 12,
- "seed": 5624,
+ "it": 13,
+ "seed": 5672,
  "abSeed": 20256,
  "best": null,
  "cur": {
-  "it": 12,
-  "phase": "ab1",
-  "cand": {
-   "file": "it12-128x64.json",
-   "auc": 0.8054,
-   "shape": "128,64",
-   "wLearn": 20000,
-   "learnPool": 40
-  }
+  "it": 13,
+  "phase": "collect"
  },
  "accepted": [],
  "history": [
@@ -117,6 +110,15 @@
    "wLearn": 40000,
    "learnPool": 20,
    "s1": -9
+  },
+  {
+   "it": 12,
+   "file": "it12-128x64.json",
+   "auc": 0.8054,
+   "shape": "128,64",
+   "wLearn": 20000,
+   "learnPool": 40,
+   "s1": -2
   }
  ]
 }
