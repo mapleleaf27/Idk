@@ -18,3 +18,12 @@
 2026-12-28T11:47 chunk done (resume to continue)
 2026-12-28T12:23 start: stop 2027-01-04T08:00:00.000Z, best none (original bots)
 2026-12-28T12:39 iteration 5: collected 48 matches with the original bots
+2026-12-28T12:52   network 128,64: held-out AUC 0.8008 on 1141060 samples
+2026-12-28T13:07   network 128,64,32: held-out AUC 0.8002 on 1141060 samples
+2026-12-28T13:13 iteration 5: network 128,64 (AUC 0.8008), weight 40000, re-rank 40: stage 1 +13 (47/42 vs 38/46), checking fresh matches
+2026-12-28T13:19 iteration 5: stage 2 +7 (42/42 vs 41/48), final gate vs the original bots
+2026-12-28T13:31 iteration 5: gate vs original -22 (30/43 vs 40/39; 37/42 vs 51/48) rejected
+2026-12-28T13:47 iteration 6: collected 48 matches with the original bots
+2026-12-28T13:49   network 48: held-out AUC 0.803 on 1325897 samples
+2026-12-28T14:05   network 96,48,24: held-out AUC 0.8003 on 1325897 samples
+2026-12-28T14:11 iteration 6: network 48 (AUC 0.803), weight 20000, re-rank 80: stage 1 -17 (32/48 vs 45/44) rejected
