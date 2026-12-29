@@ -121,7 +121,7 @@ function train(files) {
 function fit(outFile, hidden, files) {
   let X = [], Y = [], G = [];
   for (const f of files) { const d = JSON.parse(readFileSync(f, 'utf8')); for (let i = 0; i < d.X.length; i++) { X.push(d.X[i]); Y.push(d.Y[i]); G.push(f + ':' + d.G[i]); } }
-  const F = RISK_FEATURES, sizes = [F, ...hidden.split(',').map(Number), 1];
+  const F = X[0].length, sizes = [F, ...hidden.split(',').map(Number), 1];
   const groups = [...new Set(G)], test = new Set(groups.filter((g, i) => i % 5 === 4)), tr = [], te = [];
   for (let i = 0; i < X.length; i++) (test.has(G[i]) ? te : tr).push(i);
   const mu = Array(F).fill(0), sd = Array(F).fill(0);

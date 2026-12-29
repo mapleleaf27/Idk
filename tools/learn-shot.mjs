@@ -9,7 +9,7 @@ import { Match, MOD_NAMES } from '../web/engine.js';
 import { World } from '../src/sim/world.js';
 import { Agent } from '../src/bots/agent/index.js';
 
-const EXPLORE = +(process.env.EXPLORE || 0.12);
+const EXPLORE = +(process.env.EXPLORE || 0.008);
 const MAXED = { bulletSpeed: 340, maxBullets: 40, fireCooldown: 0.01, bulletLife: 20, tankSpeed: 170, tankTurnRate: 8 };
 const SCEN = [
   { roulette: true }, { mods: Object.keys(MOD_NAMES), custom: MAXED }, { mods: ['frenzy', 'longlife'] }, { mods: [] },
