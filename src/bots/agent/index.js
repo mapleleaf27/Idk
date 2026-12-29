@@ -10,6 +10,8 @@ import { Tactics } from './tactics.js';
 import { MazeInfo } from './mazeinfo.js';
 import { GapPlanner } from './gaps.js';
 import { adaptToRules, ruleBase } from './rules.js';
+import { shotFeatures, SHOT_FEATURES } from './shotlearn.js';
+import { riskPredict } from './risk.js';
 
 export const DEFAULT_PARAMS = Object.freeze({
   horizon: 60, tail: 30, k1: [3, 8, 16, 28, 45], k1Calm: [3, 12, 30],
@@ -384,7 +386,12 @@ export class Agent {
     const ctrl = plan.tail && plan.k1 < 1 ? CONTROLS[plan.tail[0]] : CONTROLS[plan.i1];
     const out = { drive: ctrl[0], turn: ctrl[1], fire: false };
 
-    if (opp && world.canFire(me)) out.fire = this.decideFire(world, me, opp, spec, shotCtx, plan, ammo);
+    if (opp && world.canFire(me)) {
+      this.lastR = null; this.lastThr = -1; this.lastEsc = undefined;
+      out.fire = this.decideFire(world, me, opp, spec, shotCtx, plan, ammo);
+      // Learned shot selection: may add a shot the rule passed up (never removes one).
+      if (this.lastR && spec.type === 'bullet' && (this.P.wShot > 0 || this.shotHook)) out.fire = this.learnedFire(world, me, opp, out.fire);
+    }
     if (out.fire) { this.shotLog = (this.shotLog || []).filter((q) => world.time - q.t < 0.7); this.shotLog.push({ a: this.planner.path.as[1], t: world.time, at: opp.id }); }
     this.debug = { mode: this.hold ? 'hold' : this.timing ? 'timing' : this.tactics.mode, cost: plan.cost, coll: plan.coll, aim: this.aim, threats: tracks.length, pressure: this.tactics.pressure };
     return out;
@@ -880,6 +887,7 @@ export class Agent {
     }
     const r = evaluateWeapon(fctx, x, y, a + (this.err || 0), spec, opp);
     if (r.veto) return false;
+    this.lastR = r;
     if (this.spreadOn(world) && r.p < 0.5 && (this.shotLog || []).some((q) => world.time - q.t < 0.5 && Math.abs(angleWrap(q.a - a)) < 0.07)) return false;
     const ownNear = this.ownNear(me);
     const ownCap = cfg.tankSpeed < 70 ? Math.min(P.maxOwnNear, 2) : P.maxOwnNear;
@@ -890,7 +898,7 @@ export class Agent {
     // target cannot get away from (this shell plus everything already flying).
     if ((spec.type === 'bullet' || spec.type === 'double') && (P.trapFire || P.sureShot) && r.p >= 0.25 && opp.shieldT <= 0) {
       const esc = this.escapes(world, opp, x, y, a + (this.err || 0), spec, P.sureShot ? P.sureShot + 1 : 1);
-      this.shotEval.trap = esc === 0; this.shotEval.esc = esc;
+      this.shotEval.trap = esc === 0; this.shotEval.esc = esc; this.lastEsc = esc;
       if (esc === 0) return true;
       if (P.sureShot) return esc <= P.sureShot;
     } else if (P.sureShot && spec.type === 'bullet') return false;
@@ -914,7 +922,19 @@ export class Agent {
     if (P.kbStrike && this.phantoms && this.phantoms.some((ph) => ph.by === opp.id)) thr *= P.kbStrike;
     if (spec.type !== 'bullet') thr *= urgency;
     thr = Math.min(0.95, thr * (P.fireMul || 1) * (P.chaosFire ? 1 : P.fireBase ?? 1));
+    this.lastThr = thr;
     return scoreShot(r) >= thr * 0.5 && r.p >= thr;
+  }
+
+  learnedFire(world, me, opp, fire0) {
+    const P = this.P, f = shotFeatures(this, world, me, opp, this.lastR, fire0, this.shotBuf || (this.shotBuf = new Float64Array(SHOT_FEATURES)));
+    f[15] = this.lastEsc !== undefined ? Math.min(this.lastEsc, 3) / 3 : -0.5;
+    let fire = fire0;
+    if (!fire0 && P.wShot > 0 && P.shotModel) {
+      const pk = riskPredict(f, P.shotModel), ps = P.selfModel ? riskPredict(f, P.selfModel) : 0;
+      if (pk - (P.selfPen ?? 2) * ps >= P.shotAdd) fire = true;
+    }
+    return this.shotHook ? this.shotHook(world, me, f, fire) : fire;
   }
 
   spreadOn(world) { return this.P.chaosFire || world.cfg.fireCooldown <= 0.06 && world.cfg.maxBullets >= 20; }
