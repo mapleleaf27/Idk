@@ -1,10 +1,10 @@
 {
- "it": 16,
- "seed": 5864,
- "abSeed": 20304,
+ "it": 19,
+ "seed": 6008,
+ "abSeed": 20368,
  "best": null,
  "cur": {
-  "it": 16,
+  "it": 19,
   "phase": "collect"
  },
  "accepted": [],
@@ -146,6 +146,34 @@
    "wLearn": 10000,
    "learnPool": 80,
    "s1": -17
+  },
+  {
+   "it": 16,
+   "file": "it16-48.json",
+   "auc": 0.8205,
+   "shape": "48",
+   "wLearn": 3000,
+   "learnPool": 20,
+   "s1": 40,
+   "s2": -15
+  },
+  {
+   "it": 17,
+   "file": "it17-32x16.json",
+   "auc": 0.8064,
+   "shape": "32,16",
+   "wLearn": 40000,
+   "learnPool": 20,
+   "s1": 8
+  },
+  {
+   "it": 18,
+   "file": "it18-64x32.json",
+   "auc": 0.8221,
+   "shape": "64,32",
+   "wLearn": 20000,
+   "learnPool": 20,
+   "s1": 2
   }
  ]
 }
