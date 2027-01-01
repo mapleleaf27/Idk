@@ -87,3 +87,36 @@ def test_passive_record_never_touches_the_pad():
         assert g._pad.taps == [] and g._pad.gas == 0.0
     finally:
         stop.set(); m.stop = True; g.close()
+
+
+def test_tm2020_default_policy_finishes_on_mock():
+    """Regression for two bugs found in dry runs:
+    1. the mock drove a different car than the policies were trained on (no reverse, no exact rotation);
+    2. the velocity was a two-point difference whose arrival-time jitter swung speed by about 30%.
+    Both made the default TM2020 policy crash and stall on the mock."""
+    from velocity.integration.real_run import run_laps
+    from velocity.policy_api import NNPolicy
+    from velocity.learning.nn_train2 import track_for
+    w, r, _ = track_for(700001)
+    clock, pad = ScaledClock(4.0), MockPad()
+    m = MockGrabDataPlugin(w, pad, clock); m.start()
+    psi0 = float(np.arctan2(*(r.pts[3] - r.pts[0])[::-1]))
+    g = TM2020Game(GrabDataClient(port=m.port, clock=clock), pad=pad, frame=GameFrame(mirror=True, probed=True), environment="mock",
+                   initial_heading=psi0, max_race_s=90.0, period_s=0.05)
+    try:
+        res = run_laps(g, NNPolicy("runs/editions/tm2020/policy_v3.json", r).ctl, laps=1, log=lambda s: None)
+    finally:
+        m.stop = True; g.close()
+    assert res[0]["finished"], res[0]
+
+
+def test_velocity_fit_ignores_frames_before_a_restart():
+    from velocity.integration.tm2020_grabdata import TM2020Game
+    class C:
+        clock = None
+        def history(self, since):
+            return [(0.0, 500.0, 0.0, 0.0), (1.00, 0.0, 0.0, 0.0), (1.05, 1.0, 0.0, 0.0), (1.10, 2.0, 0.0, 0.0)]
+    g = TM2020Game(C(), pad=MockPad(), frame=GameFrame(mirror=False, probed=True))
+    g.prev, g.prev_reset_t = object(), 0.5
+    v = g._fit_velocity(1.10)
+    assert abs(v[0] - 20.0) < 1e-6 and abs(v[1]) < 1e-9

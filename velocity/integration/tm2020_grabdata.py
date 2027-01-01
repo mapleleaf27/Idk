@@ -25,7 +25,7 @@ leaderboard times); whichever plugin you use, engine runs are tool-assisted and 
 STATUS: NOT VERIFIED against the real game in this project. Tested only against MockGrabDataPlugin (below / mock module).
 """
 from __future__ import annotations
-import math, socket, struct, threading, time
+import collections, math, socket, struct, threading, time
 from dataclasses import dataclass
 import numpy as np
 from ..interfaces import GameInterface, Capabilities, Controls, Telemetry
@@ -63,6 +63,7 @@ class GrabDataClient:
         self.host, self.port, self.clock, self.timeout_s = host, port, clock or RealClock(), timeout_s
         self._lock, self._frame, self._seq, self._t, self._thread, self.sock, self.error = threading.Lock(), None, 0, None, None, None, None
         self._stop = False
+        self._hist = collections.deque(maxlen=256)          # (t_arrival, x, y, z) of every frame: for a smoothed velocity
 
     def connect(self, retry_s=0.0):
         t_end = time.time() + retry_s
@@ -96,9 +97,16 @@ class GrabDataClient:
                 with self._lock:
                     self._frame, self._t = fr, t
                     self._seq += n
+                    self._hist.append((t, fr["x"], fr["y"], fr["z"]))
         except Exception as e:                    # surfaced by latest()
             if not self._stop:
                 self.error = e
+
+    def history(self, since_t):
+        """Frames that arrived at or after since_t: list of (t_arrival, x, y, z). Frames of one burst share one arrival
+        time; only the burst's last frame is kept, so duplicate times never enter a fit."""
+        with self._lock:
+            return [h for h in self._hist if h[0] >= since_t]
 
     def latest(self, after_seq=-1):
         """Newest frame with seq > after_seq, waiting for it (up to timeout_s of wall time). Returns (frame, seq, t_arrival)."""
@@ -187,14 +195,35 @@ class TM2020Game(GameInterface):
         g = self.frame.ground([fr["x"], fr["y"], fr["z"]])
         return np.array([g[0], g[1], fr["y"]])
 
+    vel_window_s = 0.12
+
+    def _fit_velocity(self, t_arr):
+        """Least-squares slope of ground position vs arrival time over the last vel_window_s. A two-point difference over
+        one 50 ms decision swings by about 30% because frame arrival times jitter. The fit averages that out, at the
+        cost of about 60 ms of lag. None when there are too few frames (the caller falls back to two points)."""
+        hist_fn = getattr(self.c, "history", None)
+        if hist_fn is None:
+            return None
+        h = [x for x in hist_fn(t_arr - self.vel_window_s) if self.prev_reset_t <= x[0] <= t_arr + 1e-9]
+        if len(h) < 3:
+            return None
+        ts = np.array([x[0] for x in h])
+        if ts[-1] - ts[0] < 0.03:
+            return None
+        P = np.array([self._ground({"x": x[1], "y": x[2], "z": x[3]}) for x in h])
+        tc = ts - ts.mean()
+        return (tc[:, None] * (P - P.mean(0))).sum(0) / (tc ** 2).sum()
+
+    prev_reset_t = -math.inf
+
     def _telemetry(self, fr, t_arr, failed=False):
         p = self._ground(fr)
         t = t_arr - self.t_go
-        vel = None
-        if self.prev is not None and t_arr - self.prev.t > 1e-4:
-            vel = (p - self.prev.p) / (t_arr - self.prev.t)
-            if math.hypot(vel[0], vel[1]) > 2.0:
-                self.heading = math.atan2(vel[1], vel[0])
+        vel = self._fit_velocity(t_arr) if self.prev is not None else None
+        if vel is None and self.prev is not None and t_arr - self.prev.t > 1e-4:
+            vel = (p - self.prev.p) / (t_arr - self.prev.t)              # fallback: two-point difference
+        if vel is not None and math.hypot(vel[0], vel[1]) > 2.0:
+            self.heading = math.atan2(vel[1], vel[0])
         self.prev = _Prev(t_arr, p)
         return Telemetry(t=t, pos=p, vel=vel, heading=self.heading, airborne=None, gates_passed=None, finished=self.finished,
                          failed=failed, extra={"t_finish": self.t_finish, "t_source": "wall clock since GO (estimate)", "go_source": self.go_source,
@@ -238,6 +267,7 @@ class TM2020Game(GameInterface):
             self.clock.sleep(max(0.0, self.t_go - self.clock.now()))
             fr, self.seq, t = self.c.latest(self.seq)
         self.prev = _Prev(t, self._ground(fr)) if self.go_detect == "motion" else None
+        self.prev_reset_t = t                          # never fit velocity across a restart (the car teleported)
         tel = self._telemetry(fr, t)
         tel.extra["go_source"] = self.go_source
         self.deadline = self.clock.now()
@@ -265,6 +295,7 @@ class TM2020Game(GameInterface):
             raise IntegrationUnavailable("the car did not start moving: restart the run in the game and drive")
         self.t_go = t_prev
         self.prev = _Prev(t, self._ground(fr))
+        self.prev_reset_t = t
         tel = self._telemetry(fr, t)
         self.deadline = self.clock.now()
         return tel

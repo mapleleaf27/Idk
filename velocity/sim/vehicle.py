@@ -246,3 +246,10 @@ def top_speed_over_distance(p: VehicleParams, dist: float, v0: float = 0.0, dt=0
         if a < 1e-4:
             break
     return u
+
+
+def game_like_params(**overrides) -> "VehicleParams":
+    """Vehicle parameters matching how the edition policies were trained (brake at standstill reverses, as in both games;
+    exact rotation). Used by the mock plugins, so dry runs drive the same car the policies learned on."""
+    from dataclasses import replace
+    return replace(VehicleParams(), reverse_a=8.0, exact_rotation=True, **overrides)

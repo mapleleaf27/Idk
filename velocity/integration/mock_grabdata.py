@@ -5,7 +5,7 @@ It is NOT Trackmania: passing these tests says nothing about the real game."""
 from __future__ import annotations
 import socket, threading, time
 import numpy as np
-from ..sim.vehicle import BatchSim, VehicleParams
+from ..sim.vehicle import BatchSim, VehicleParams, game_like_params
 from .tm2020_grabdata import pack_frame, BUTTON_B
 
 
@@ -41,7 +41,7 @@ class MockGrabDataPlugin(threading.Thread):
                  countdown_s=1.5, dt=0.01, fps=60.0):
         super().__init__(daemon=True)
         self.world, self.pad, self.clock, self.mirror, self.countdown_s, self.dt, self.fps = world, pad, clock, mirror, countdown_s, dt, fps
-        self.sim = BatchSim(world, vp or VehicleParams(), 1, dt, 1e9)
+        self.sim = BatchSim(world, vp or game_like_params(), 1, dt, 1e9)
         self.srv = socket.socket(); self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.srv.bind(("127.0.0.1", 0)); self.srv.listen(1)
         self.port = self.srv.getsockname()[1]

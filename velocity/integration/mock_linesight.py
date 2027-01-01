@@ -8,7 +8,7 @@ State bytes are JSON (the real plugin sends the game's binary SimulationState; p
 from __future__ import annotations
 import json, socket, struct, threading
 import numpy as np
-from ..sim.vehicle import BatchSim, VehicleParams, _STATE_F, _STATE_I, _STATE_B
+from ..sim.vehicle import BatchSim, VehicleParams, game_like_params, _STATE_F, _STATE_I, _STATE_B
 from .tmnf_linesight import Msg
 
 
@@ -29,7 +29,7 @@ def mock_state_parser(raw: bytes) -> dict:
 class MockLinesightPlugin(threading.Thread):
     def __init__(self, world, vp: VehicleParams | None = None, mirror=True, forward_col=2, countdown_ms=1600, tick_ms=10, start_race_time=4200):
         super().__init__(daemon=True)
-        self.world, self.vp, self.mirror, self.forward_col = world, vp or VehicleParams(), mirror, forward_col
+        self.world, self.vp, self.mirror, self.forward_col = world, vp or game_like_params(), mirror, forward_col
         self.countdown_ms, self.tick_ms = countdown_ms, tick_ms
         self.srv = socket.socket(); self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.srv.bind(("127.0.0.1", 0)); self.srv.listen(1)

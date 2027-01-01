@@ -64,7 +64,7 @@ Notes:
 This drives the simulator through the same code path the game uses, and shows the command sequence:
 ```
 velocity real-probe  --mock proving_ground --out runs\dry\frame.json
-velocity real-record --mock 700001 --frame runs\dry\frame.json --halfw 8 --out runs\dry\route.json
+velocity real-record --mock 700001 --frame runs\dry\frame.json --halfw 4 --out runs\dry\route.json
 velocity real-run runs\editions\tmnf\policy_v2.json --mock 700001 --frame runs\dry\frame.json --route runs\dry\route.json --laps 3 --root runs\dry
 ```
 
@@ -88,8 +88,14 @@ Then:
 2. **Calibrate (recommended).** On a flat open map:
    `velocity --edition tmnf real-calibrate --out runs\real\calibration.json`
 3. **Reference lap.** On an easy target map (flat, wide, no jumps), start a race and drive one clean lap yourself:
-   `velocity --edition tmnf real-record --frame runs\real\frame.json --halfw 8 --out runs\real\route.json`
-   `--halfw` is your estimate of half the road width in metres.
+   `velocity --edition tmnf real-record --frame runs\real\frame.json --halfw 4 --out runs\real\route.json`
+   `--halfw` is half the road width in metres **at the narrowest place**, minus how far your lap strays from the middle.
+   Be cautious: too big is much worse than too small, because the AI then thinks it has room that is not there.
+   - To check a value, look at the narrowest part of the road in the game and guess how far it is from your line to the wall.
+   - On maps you don't know, start at 4 to 5.
+   - If the AI keeps hitting walls, record again with a smaller value.
+   In a dry run over the simulator (TM2020, track 700001, road half-width 5.6 to 11.4 m), the AI finished with
+   `--halfw 4` but crashed with 5, 6 and 8.
 4. **AI laps:**
    `velocity --edition tmnf real-run runs\editions\tmnf\policy_v2.json --frame runs\real\frame.json --route runs\real\route.json --laps 10 --label first`
 5. **Compare with the simulator:** `velocity real-compare runs\real\<new folder>_first`
@@ -153,7 +159,7 @@ Install:
 Then use the same sequence as TMNF, with `--edition tm2020` and the TM2020 AI:
 ```
 velocity --edition tm2020 real-probe  --out runs\real\frame2020.json
-velocity --edition tm2020 real-record --frame runs\real\frame2020.json --halfw 8 --out runs\real\route2020.json
+velocity --edition tm2020 real-record --frame runs\real\frame2020.json --halfw 4 --out runs\real\route2020.json
 velocity --edition tm2020 real-run runs\editions\tm2020\policy_v3.json --frame runs\real\frame2020.json --route runs\real\route2020.json --laps 10 --label first
 ```
 Notes:

@@ -517,3 +517,30 @@ Round 2 (pre-registered confirmation), new tracks 700512-700523:
 - Confirmed, so the defaults are now sigma 0.04 and lr 0.01 (`real-finetune`, `real-pipeline`).
 - Gains were still rising at 340 laps, so more generations are worth it when time allows.
 - These are sim numbers: real-game gains are unknown until someone runs it.
+
+## real-pipeline: how to split game time (sim stand-in, fresh tracks 700524-700531; default kept)
+| plan | mean gain | mean cost (laps of game time) |
+|---|---|---|
+| A: fine-tune 20 gens + input bruteforce 60/segment (default) | **1.66 s** | 481 |
+| B: fine-tune only, 40 gens | 1.62 s | 675 |
+| C: input bruteforce only, 120/segment | 0.25 s | 289 |
+
+- The default (A) gives the most gain per game time.
+- Bruteforce alone gains little: it only edits inputs locally, while fine-tuning changes the whole lap.
+- It is worth running after fine-tuning.
+
+## Bugs found by dry runs (fixed)
+- **Mock plugins drove a different car.** Both mocks used default vehicle parameters: no reverse, the old rotation
+  update. Every policy was trained with `reverse_a=8, exact_rotation=True`.
+  - Now `sim.vehicle.game_like_params()` is the mock default. Both real games reverse under brake at standstill.
+  - The TMNF mock lap on 700001 changes from 27.09 s to its new value. Earlier mock numbers in this file were measured
+    on the old mock car.
+- **TM2020 velocity was a two-point difference** over one 50 ms decision, using jittery frame arrival times.
+  - Speed swung by about 30% and the yaw rate spiked; the default TM2020 policy crashed on the mock.
+  - Now it is a least-squares fit over the last 0.12 s of frames (about 60 ms of lag), never across a restart.
+- **A recorded route with a too-large `--halfw` makes policies crash.** It is a user setting, not code, so the guide now
+  says to use the narrowest half-width, cautiously.
+  - On track 700001 (road half-width 5.6 to 11.4 m), TM2020 `policy_v3` finished with `--halfw 4` and crashed with 5, 6
+    and 8.
+  - Policies are trained on exact centre lines and widths, so an imprecise reference is a real sim-to-real risk.
+    A training fix (route randomisation) is the next experiment.
