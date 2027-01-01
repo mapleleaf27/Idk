@@ -44,3 +44,5 @@
 2027-01-01T06:24   kill network 48,24: held-out AUC 0.8198 on 105629 shots (1198 kills)
 2027-01-01T06:26   kill network 128,64: held-out AUC 0.8255 on 105629 shots (1198 kills)
 2027-01-01T06:26   own-shell network: held-out AUC 0.4216 (134 own-shell deaths)
+2027-01-01T06:31 iteration 8: kill network 128,64 (AUC 0.8255), extra shots for the top 3% of passed-up chances (score 0.2026): stage 1 3 (39/42 vs 38/44) rejected
+2027-01-01T06:31 chunk done (resume to continue)

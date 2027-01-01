@@ -12,18 +12,7 @@
   "at": 4,
   "gate": 17
  },
- "cur": {
-  "it": 8,
-  "phase": "ab1",
-  "cand": {
-   "file": "it8-kill-128x64.json",
-   "selfFile": "it8-self.json",
-   "auc": 0.8255,
-   "shape": "128,64",
-   "q": 0.97,
-   "shotAdd": 0.2026
-  }
- },
+ "cur": null,
  "accepted": [
   {
    "file": "it4-kill-24.json",
@@ -110,6 +99,16 @@
    "q": 0.97,
    "shotAdd": 0.1236,
    "s1": -13
+  },
+  {
+   "it": 8,
+   "file": "it8-kill-128x64.json",
+   "selfFile": "it8-self.json",
+   "auc": 0.8255,
+   "shape": "128,64",
+   "q": 0.97,
+   "shotAdd": 0.2026,
+   "s1": 3
   }
  ]
 }
