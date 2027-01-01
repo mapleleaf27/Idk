@@ -7,3 +7,7 @@ shot-data/
 tools/shot-models/*
 !tools/shot-models/best.json
 !tools/shot-models/best-self.json
+pos-data/
+tools/pos-models/*
+!tools/pos-models/best.json
+!tools/pos-models/best-death.json

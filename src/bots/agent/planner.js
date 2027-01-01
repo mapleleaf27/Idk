@@ -2,6 +2,7 @@ import { resolveCircleWalls, segPointDist2, segmentClear, angleWrap } from '../.
 import { CONTROLS } from './opponent.js';
 import { nextSpeed } from '../../sim/kinematics.js';
 import { riskFeatures, riskPredict, RISK_FEATURES } from './risk.js';
+import { posFeatures, POS_FEATURES } from './movelearn.js';
 
 export const C_COLL = 1e5;
 
@@ -199,6 +200,22 @@ export class Planner {
       }
     }
 
+    // Learned move picking: safe candidates get wPos * (posLam * P(die soon) - P(kill soon)) added, then re-sorted.
+    if (P.wPos > 0 && P.posModel && best.cost < C_COLL && !this.squeezing) {
+      if (!this.posBuf) this.posBuf = new Float64Array(POS_FEATURES);
+      pool.sort((a, b) => a.cost - b.cost);
+      const adj = (r) => {
+        const f = posFeatures(this, r, ctx, this.posBuf);
+        const v = riskPredict(f, P.posModel) - (P.posLam ?? 0) * (P.posDeath ? riskPredict(f, P.posDeath) : 0);
+        return { ...r, cost: r.cost - P.wPos * v };
+      };
+      let n = 0;
+      for (let j = 0; j < pool.length && n < (P.posPool || 20); j++) if (pool[j].coll < 0 && pool[j].cost < C_COLL) { pool[j] = adj(pool[j]); n++; }
+      const bi = pool.indexOf(best);
+      best = bi >= 0 ? pool[bi] : adj(best);
+      pool.sort((a, b) => a.cost - b.cost);
+      if (pool[0].coll < 0 && pool[0].cost < best.cost) best = pool[0];
+    }
     if (P.longTicks && best.cost < C_COLL && this.cullEnd > H) {
       if (best.cost < P.refineAbove) pool.sort((a, b) => a.cost - b.cost);
       let cands = [];

@@ -10,7 +10,7 @@ const ALL = ['balanced', 'attack', 'defense', 'sniper', 'trapper', 'ambusher', '
 
 import { readFileSync } from 'node:fs';
 // A patch may name a model file: { set: { riskModelFile: 'path.json' } } loads it as P.riskModel.
-for (const side of ['a', 'b']) { const st = job[side] && job[side].set; if (st) for (const k of ['riskModel', 'shotModel', 'selfModel']) if (st[k + 'File']) { st[k] = JSON.parse(readFileSync(st[k + 'File'], 'utf8')); delete st[k + 'File']; } }
+for (const side of ['a', 'b']) { const st = job[side] && job[side].set; if (st) for (const k of ['riskModel', 'shotModel', 'selfModel', 'posModel', 'posDeath']) if (st[k + 'File']) { st[k] = JSON.parse(readFileSync(st[k + 'File'], 'utf8')); delete st[k + 'File']; } }
 function apply(P, patch) {
   if (!patch) return;
   for (const [k, f] of Object.entries(patch.mul || {})) {
