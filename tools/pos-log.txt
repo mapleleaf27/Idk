@@ -1,1 +1,23 @@
 2027-01-01T16:20 start: stop 2027-01-04T08:00:00.000Z, best none (original bots)
+2027-01-01T16:37 iteration 1: collected 40 matches with the shipped bots
+2027-01-01T16:38   kill network 24: held-out AUC 0.6624 on 152132 positions (6067 kills)
+2027-01-01T16:39   kill network 64,32,16: held-out AUC 0.6513 on 152132 positions (6067 kills)
+2027-01-01T16:40   death network: held-out AUC 0.8495 (3129 deaths)
+2027-01-01T16:45 iteration 1: kill network 24 (AUC 0.6624), weight 300, death penalty 1: stage 1 -19 (45/58 vs 50/44) rejected
+2027-01-01T17:00 iteration 2: collected 40 matches with the shipped bots
+2027-01-01T17:01   kill network 48,24: held-out AUC 0.7016 on 307499 positions (11990 kills)
+2027-01-01T17:08   kill network 128,64: held-out AUC 0.7041 on 307499 positions (11990 kills)
+2027-01-01T17:08   death network: held-out AUC 0.8617 (6197 deaths)
+2027-01-01T17:13 iteration 2: kill network 128,64 (AUC 0.7041), weight 3000, death penalty 0: stage 1 -2 (57/64 vs 55/60) rejected
+2027-01-01T17:29 iteration 3: collected 40 matches with the shipped bots
+2027-01-01T17:31   kill network 32,16: held-out AUC 0.7095 on 457078 positions (17958 kills)
+2027-01-01T17:34   kill network 64,32: held-out AUC 0.71 on 457078 positions (17958 kills)
+2027-01-01T17:35   death network: held-out AUC 0.8566 (9402 deaths)
+2027-01-01T17:40 iteration 3: kill network 64,32 (AUC 0.71), weight 100, death penalty 0: stage 1 -6 (40/45 vs 45/44) rejected
+2027-01-01T17:54 iteration 4: collected 40 matches with the shipped bots
+2027-01-01T17:55   kill network 24: held-out AUC 0.6879 on 606289 positions (24336 kills)
+2027-01-01T18:00   kill network 64,32,16: held-out AUC 0.6764 on 606289 positions (24336 kills)
+2027-01-01T18:01   death network: held-out AUC 0.8506 (12503 deaths)
+2027-01-01T18:06 iteration 4: kill network 24 (AUC 0.6879), weight 10000, death penalty 2: stage 1 6 (34/33 vs 37/42) rejected
+2027-01-01T18:06 chunk done (resume to continue)
+2027-01-01T23:24 start: stop 2027-01-04T08:00:00.000Z, best none (original bots)

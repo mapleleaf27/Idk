@@ -1,12 +1,53 @@
 {
- "it": 1,
- "seed": 5040,
- "abSeed": 20000,
+ "it": 5,
+ "seed": 5200,
+ "abSeed": 20064,
  "best": null,
  "cur": {
-  "it": 1,
+  "it": 5,
   "phase": "collect"
  },
  "accepted": [],
- "history": []
+ "history": [
+  {
+   "it": 1,
+   "file": "it1-kill-24.json",
+   "selfFile": "it1-death.json",
+   "auc": 0.6624,
+   "shape": "24",
+   "wPos": 300,
+   "posLam": 1,
+   "s1": -19
+  },
+  {
+   "it": 2,
+   "file": "it2-kill-128x64.json",
+   "selfFile": "it2-death.json",
+   "auc": 0.7041,
+   "shape": "128,64",
+   "wPos": 3000,
+   "posLam": 0,
+   "s1": -2
+  },
+  {
+   "it": 3,
+   "file": "it3-kill-64x32.json",
+   "selfFile": "it3-death.json",
+   "auc": 0.71,
+   "shape": "64,32",
+   "wPos": 100,
+   "posLam": 0,
+   "s1": -6
+  },
+  {
+   "it": 4,
+   "file": "it4-kill-24.json",
+   "selfFile": "it4-death.json",
+   "auc": 0.6879,
+   "shape": "24",
+   "wPos": 10000,
+   "posLam": 2,
+   "s1": 6
+  }
+ ]
 }
