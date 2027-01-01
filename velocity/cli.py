@@ -871,7 +871,7 @@ def main(argv=None):
     s = _real("real-finetune", "TMNF: evolve a policy on ONE map in the game (exact repeatable laps) -> map-specific policy")
     s.add_argument("policy"); s.add_argument("--route", default="runs/real/route.json"); s.add_argument("--generations", type=int, default=30)
     s.add_argument("--pairs", type=int, default=8, help="antithetic pairs per generation (laps per generation = 2*pairs+1)")
-    s.add_argument("--sigma", type=float, default=0.01); s.add_argument("--lr", type=float, default=0.003); s.add_argument("--seed", type=int, default=0)
+    s.add_argument("--sigma", type=float, default=0.04, help="tuned: runs/experiments/finetune_tuning*"); s.add_argument("--lr", type=float, default=0.01); s.add_argument("--seed", type=int, default=0)
     s.add_argument("--speed", type=float, default=1.0, help="TMInterface game speed (e.g. 10)"); s.add_argument("--out", default="runs/real/finetuned")
     s.set_defaults(f=cmd_real_finetune)
     s = _real("real-pipeline", "TMNF in one go: AI lap -> fine-tune on this map -> in-game input bruteforce -> logged confirmation")

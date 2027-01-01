@@ -493,3 +493,27 @@ Conclusion:
 Lesson recorded: round 2 compared the default with itself; `round.py` now excludes it.
 Resumability was tested for real: a container restart killed tmnf_r4, and the queue resumed it with nothing lost
 except its first minutes.
+
+## Tuning real-finetune (sim stand-in for TMNF; defaults changed)
+- Each setting gets the same budget: 20 generations x 17 laps = 340 laps.
+- Start policy: TMNF `policy_v2`. Simulator with exactly repeatable laps, like TMNF.
+
+Round 1 (selection), 12 fresh tracks 700500-700511, 4 sigmas x 2 learning rates:
+- The best was sigma 0.04, lr 0.01: mean gain 1.49 s, against 1.09 s for the old default (0.01, 0.003).
+- The difference vs the old default: -0.40 s [-0.61, -0.22].
+
+Round 2 (pre-registered confirmation), new tracks 700512-700523:
+
+| sigma | lr | mean gain | vs old default |
+|---|---|---|---|
+| **0.04** | **0.01** | **2.48 s** | **-0.39 s [-0.59, -0.19], faster on 11/12** |
+| 0.08 | 0.01 | 2.23 s | -0.14 s [-0.41, +0.11] |
+| 0.04 | 0.03 | 2.19 s | -0.10 s [-0.41, +0.21] |
+| 0.01 | 0.003 (old) | 2.09 s | - |
+| 0.08 | 0.03 | 1.96 s | +0.14 s [-0.16, +0.46] |
+| 0.16 | 0.01 | 1.56 s | +0.54 s, worse |
+| 0.16 | 0.03 | 1.31 s | +0.78 s, worse |
+
+- Confirmed, so the defaults are now sigma 0.04 and lr 0.01 (`real-finetune`, `real-pipeline`).
+- Gains were still rising at 340 laps, so more generations are worth it when time allows.
+- These are sim numbers: real-game gains are unknown until someone runs it.

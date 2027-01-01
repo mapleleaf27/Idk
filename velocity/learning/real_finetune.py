@@ -38,7 +38,7 @@ def _adam(state, g, lr, b1=0.9, b2=0.999, eps=1e-8):
     return lr * mh / (np.sqrt(vh) + eps)
 
 
-def real_finetune(game, controller, theta0, generations=30, pairs=8, sigma=0.01, lr=0.003, seed=0, slack_s=5.0, max_lap_s=180.0,
+def real_finetune(game, controller, theta0, generations=30, pairs=8, sigma=0.04, lr=0.01, seed=0, slack_s=5.0, max_lap_s=180.0,
                   checkpoint=None, log=print):
     """controller: an NNControllerV2 (or anything with a `.theta` array of shape (1, P) and reset/act).
     Returns dict with best_theta, start/best times and per-generation history. Resumable from `checkpoint` (.npz)."""
