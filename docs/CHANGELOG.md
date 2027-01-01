@@ -192,3 +192,7 @@ New:
 - The TM2020 mock records its own lateness (`max_burst`). The real-time regression test skips only when the mock
   measurably fell behind real time.
 - Guide: cautious `--halfw` (the narrowest place); never train while the engine drives TM2020.
+- Training/evaluation option `vel_heading` (TM2020's observation: heading = direction of travel, no slip) and `hw_const`;
+  `round.py --vel-heading`. Both are off by default and keep older random streams (tested).
+- Fix: `TrainConfig.val_dr`. Validation can now be driven under the training observation. Before, a TM2020-style run
+  returned weights picked with the true heading (seed 1 of tm2020_velhead was returned from generation 10).

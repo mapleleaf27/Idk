@@ -544,3 +544,33 @@ Round 2 (pre-registered confirmation), new tracks 700512-700523:
     and 8.
   - Policies are trained on exact centre lines and widths, so an imprecise reference is a real sim-to-real risk.
     A training fix (route randomisation) is the next experiment.
+
+## TM2020 sees no heading: training on the real observation (sim; in progress)
+The TM2020 plugin reports position and speed but not which way the car points. The engine therefore uses the direction of travel as the heading. The AI then always reads zero sideways slip, and its turn rate comes from changes in that direction.
+`DRConfig(vel_heading_p=1)` reproduces this in training and evaluation.
+
+The current default `tm2020/policy_v3` was trained on the true heading. On the 21 test tracks:
+- true heading: 21/21 finished, 24.47 s;
+- TM2020 view: 20/21 finished, 26.33 s, with a per-run finish rate of 0.93.
+
+TMNF reports the true heading, so it is not affected.
+
+Constant perceived width (`hw_const`, like a recorded route with a fixed `--halfw`) made no difference to v3: 24.44 vs 24.47 s. The crashes at `--halfw 6/8` on the TM2020 mock are better explained by the heading gap.
+
+**Round tm2020_velhead** (`round.py --vel-heading`; 2 seeds x 300 generations; pre-registered fresh tracks 700532-700595): **KEEP v3**.
+The candidate finished 20/21 test tracks (26.15 s). Against v3, with both seeing the TM2020 view:
+
+| Condition | Candidate − v3 | DNF only cand / v3 |
+|---|---|---|
+| nominal | +0.04 s [−0.47, +0.56] | 2 / 4 |
+| latency | −0.38 s [−1.22, +0.66] | 5 / 2 |
+| harsh walls | **−1.78 s [−3.45, −0.13]** | 11 / 5 |
+
+The candidate had more DNFs in two conditions, so the rule keeps v3.
+
+**Bug this round exposed (fixed):** validation, which picks the weights training returns, was driven with the true heading.
+- Seed 1 was returned from generation 10 (0/21 finished).
+- Seed 0 was returned from generation 40 of 300.
+
+`TrainConfig.val_dr` now lets validation use the training observation, and `--vel-heading` sets it. The default (`None`) is unchanged.
+Retrain **tm2020_velhead2**: seed offset 40; pre-registered fresh tracks 700596-700659. Its verdict will be added here.
