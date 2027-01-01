@@ -132,3 +132,21 @@ def test_tminterface_script_round_trip_and_ranges():
     import pytest
     with pytest.raises(ValueError):
         from_tminterface_script("0 press jump\n")
+
+
+def test_real_finetune_refuses_a_game_that_does_not_repeat_laps():
+    import pytest
+    from velocity.learning.real_finetune import real_finetune
+    from velocity.policy_api import NNPolicy
+    w, r, _ = track_for(700001)
+
+    class Noisy(SimGame):                       # the start moves a little every reset, as a misconfigured real game could
+        n = 0
+        def reset(self, seed=None):
+            tel = super().reset(seed)
+            Noisy.n += 1
+            self.sim.x[0] += 0.5 * Noisy.n
+            return self._tel()
+    p = NNPolicy("runs/editions/tmnf/policy_v2.json", r)
+    with pytest.raises(RuntimeError, match="does not repeat"):
+        real_finetune(Noisy(w, dt=0.02), p.ctl, p.policy["theta"], generations=1, pairs=1, log=lambda s: None)

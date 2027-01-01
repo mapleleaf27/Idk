@@ -54,6 +54,10 @@ def real_finetune(game, controller, theta0, generations=30, pairs=8, sigma=0.01,
         return r, _score(r)
 
     r0, s0 = drive(theta, max_lap_s)
+    r0b, _ = drive(theta, max_lap_s)                    # repeatability check BEFORE spending the budget
+    if r0["finished"] != r0b["finished"] or r0["gates"] != r0b["gates"] or (r0["finished"] and abs(r0["time"] - r0b["time"]) > 1e-6):
+        raise RuntimeError(f"the same network drove two different laps ({r0['time']} vs {r0b['time']}): the game does not repeat laps "
+                           "exactly from reset(), so in-game fine-tuning cannot measure anything. Check the TMInterface plugin setup.")
     start = {"finished": r0["finished"], "time": r0["time"], "gates": r0["gates"]}
     best_theta, best_score, best_r = theta.copy(), s0, r0
     if checkpoint and os.path.exists(checkpoint):
@@ -97,4 +101,4 @@ def real_finetune(game, controller, theta0, generations=30, pairs=8, sigma=0.01,
         raise RuntimeError(f"confirmation lap {rf['time']} differs from the recorded best {best_r['time']}: the game is not "
                            "repeating laps exactly from reset(); nothing is claimed")
     return {"best_theta": best_theta, "start": start, "best": {"finished": rf["finished"], "time": rf["time"], "gates": rf["gates"]},
-            "history": hist, "laps_driven": sum(h["candidates"] + 1 for h in hist) + 2}
+            "history": hist, "laps_driven": sum(h["candidates"] + 1 for h in hist) + 3}
