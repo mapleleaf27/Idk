@@ -17,3 +17,4 @@ runs/campaign/queue.log
 runs/campaign/queue.stdout
 runs/experiments/finetune_tuning/stdout.txt
 runs/experiments/finetune_tuning2/stdout.txt
+runs/experiments/pipeline_split/stdout.txt
