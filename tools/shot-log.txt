@@ -47,3 +47,22 @@
 2027-01-01T06:31 iteration 8: kill network 128,64 (AUC 0.8255), extra shots for the top 3% of passed-up chances (score 0.2026): stage 1 3 (39/42 vs 38/44) rejected
 2027-01-01T06:31 chunk done (resume to continue)
 2027-01-01T06:31 start: stop 2027-01-04T08:00:00.000Z, best {"file":"it4-kill-24.json","selfFile":"it4-self.json","auc":0.8261,"shape":"24","q":0.97,"shotAdd":0.0162,"at":4,"gate":17}
+2027-01-01T06:51 iteration 9: collected 40 matches with the best brain on
+2027-01-01T06:52   kill network 32,16: held-out AUC 0.8141 on 119389 shots (1347 kills)
+2027-01-01T06:53   kill network 64,32: held-out AUC 0.831 on 119389 shots (1347 kills)
+2027-01-01T06:53   own-shell network: held-out AUC 0.4198 (148 own-shell deaths)
+2027-01-01T06:58 iteration 9: kill network 64,32 (AUC 0.831), extra shots for the top 1.5% of passed-up chances (score 0.268): stage 1 +12 (43/40 vs 40/49), checking fresh matches
+2027-01-01T07:04 iteration 9: stage 2 +18 (56/49 vs 42/53), final gate vs the original bots
+2027-01-01T07:15 iteration 9: gate vs original -15 (40/50 vs 46/45; 44/49 vs 44/45) rejected
+2027-01-01T07:37 iteration 10: collected 40 matches with the best brain on
+2027-01-01T07:37   kill network 24: held-out AUC 0.8117 on 133062 shots (1491 kills)
+2027-01-01T07:38   kill network 64,32,16: held-out AUC 0.8109 on 133062 shots (1491 kills)
+2027-01-01T07:38   own-shell network: held-out AUC 0.4744 (159 own-shell deaths)
+2027-01-01T07:44 iteration 10: kill network 24 (AUC 0.8117), extra shots for the top 6% of passed-up chances (score 0.1063): stage 1 6 (44/46 vs 41/49) rejected
+2027-01-01T08:03 iteration 11: collected 40 matches with the best brain on
+2027-01-01T08:04   kill network 48,24: held-out AUC 0.807 on 146773 shots (1634 kills)
+2027-01-01T08:07   kill network 128,64: held-out AUC 0.8096 on 146773 shots (1634 kills)
+2027-01-01T08:07   own-shell network: held-out AUC 0.557 (178 own-shell deaths)
+2027-01-01T08:12 iteration 11: kill network 128,64 (AUC 0.8096), extra shots for the top 3% of passed-up chances (score 0.1387): stage 1 -2 (45/50 vs 44/47) rejected
+2027-01-01T08:12 chunk done (resume to continue)
+2027-01-01T11:13 start: stop 2027-01-04T08:00:00.000Z, best {"file":"it4-kill-24.json","selfFile":"it4-self.json","auc":0.8261,"shape":"24","q":0.97,"shotAdd":0.0162,"at":4,"gate":17}
