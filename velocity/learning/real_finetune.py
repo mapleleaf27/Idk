@@ -18,7 +18,7 @@ What it is and is not:
 - The time budget is real: each candidate is one full lap. Use TMInterface game speed (--speed) to go faster.
 """
 from __future__ import annotations
-import json, os, time
+import hashlib, json, os, time
 import numpy as np
 from ..integration.real_run import run_laps
 
@@ -36,6 +36,15 @@ def _adam(state, g, lr, b1=0.9, b2=0.999, eps=1e-8):
     state["v"] = b2 * state["v"] + (1 - b2) * g * g
     mh, vh = state["m"] / (1 - b1 ** state["t"]), state["v"] / (1 - b2 ** state["t"])
     return lr * mh / (np.sqrt(vh) + eps)
+
+
+def _save_npz_atomic(path, **arrays):
+    """Write the checkpoint to a temporary file first, then rename: a Ctrl+C mid-write can never corrupt the last checkpoint.
+    Writing through a file object also keeps the exact path (np.savez would append .npz to a path that lacks it)."""
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        np.savez(f, **arrays)
+    os.replace(tmp, path)
 
 
 def real_finetune(game, controller, theta0, generations=30, pairs=8, sigma=0.04, lr=0.01, seed=0, slack_s=5.0, max_lap_s=180.0,
@@ -60,8 +69,13 @@ def real_finetune(game, controller, theta0, generations=30, pairs=8, sigma=0.04,
                            "exactly from reset(), so in-game fine-tuning cannot measure anything. Check the TMInterface plugin setup.")
     start = {"finished": r0["finished"], "time": r0["time"], "gates": r0["gates"]}
     best_theta, best_score, best_r = theta.copy(), s0, r0
+    fingerprint = hashlib.sha256(np.ascontiguousarray(theta).tobytes()).hexdigest()[:16] + f"|{r0['finished']}|{r0['time']}|{r0['gates']}"
     if checkpoint and os.path.exists(checkpoint):
         ck = np.load(checkpoint, allow_pickle=False)
+        old_fp = str(ck["fingerprint"]) if "fingerprint" in ck.files else None
+        if old_fp != fingerprint:
+            raise RuntimeError(f"{checkpoint} belongs to a different run (another policy, map or start lap): refusing to resume it. "
+                               "Use another --out folder, or delete that file to start over.")
         theta, best_theta, best_score = ck["theta"], ck["best_theta"], float(ck["best_score"])
         adam = {"t": int(ck["adam_t"]), "m": ck["adam_m"], "v": ck["adam_v"]}
         g0 = int(ck["gen"]); rng.bit_generator.state = json.loads(str(ck["rng"]))
@@ -93,7 +107,7 @@ def real_finetune(game, controller, theta0, generations=30, pairs=8, sigma=0.04,
         hist.append(h)
         log(f"gen {g + 1:3d} | best {h['best_time']} | mean net {h['mean_net_time']} | {len(fin)}/{len(eps)} candidates finished")
         if checkpoint:
-            np.savez(checkpoint, theta=theta, best_theta=best_theta, best_score=best_score, adam_t=adam["t"], adam_m=adam["m"],
+            _save_npz_atomic(checkpoint, fingerprint=fingerprint, theta=theta, best_theta=best_theta, best_score=best_score, adam_t=adam["t"], adam_m=adam["m"],
                      adam_v=adam["v"], gen=g + 1, rng=json.dumps(rng.bit_generator.state), hist=json.dumps(hist))
     controller.theta = best_theta[None]
     rf, _ = drive(best_theta, max_lap_s)                   # confirmation: the kept network must reproduce its lap exactly

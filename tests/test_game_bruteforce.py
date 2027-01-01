@@ -150,3 +150,37 @@ def test_real_finetune_refuses_a_game_that_does_not_repeat_laps():
     p = NNPolicy("runs/editions/tmnf/policy_v2.json", r)
     with pytest.raises(RuntimeError, match="does not repeat"):
         real_finetune(Noisy(w, dt=0.02), p.ctl, p.policy["theta"], generations=1, pairs=1, log=lambda s: None)
+
+
+def test_finetune_checkpoint_resumes_only_its_own_run(tmp_path):
+    import pytest
+    from velocity.learning.real_finetune import real_finetune
+    from velocity.policy_api import NNPolicy
+    w, r, _ = track_for(700001)
+    p = NNPolicy("runs/editions/tmnf/policy_v2.json", r)
+    ck = str(tmp_path / "ck.npz")
+    a = real_finetune(SimGame(w, dt=0.02), p.ctl, p.policy["theta"], generations=1, pairs=1, checkpoint=ck, log=lambda s: None)
+    b = real_finetune(SimGame(w, dt=0.02), p.ctl, p.policy["theta"], generations=2, pairs=1, checkpoint=ck, log=lambda s: None)
+    assert len(b["history"]) == 2 and b["history"][0] == a["history"][0]          # resumed, not restarted
+    with pytest.raises(RuntimeError, match="different run"):
+        real_finetune(SimGame(track_for(700002)[0], dt=0.02), p.ctl, p.policy["theta"], generations=3, pairs=1, checkpoint=ck,
+                      log=lambda s: None)
+    assert not (tmp_path / "ck.npz.tmp").exists()
+
+
+def test_script_import_warns_about_keys_the_engine_cannot_hold():
+    from velocity.optimise.game_bruteforce import from_tminterface_script
+    msgs = []
+    B = from_tminterface_script("0-100 press up\n40-80 press down\n", warn=msgs.append)
+    assert msgs and "gas+brake" in msgs[0] and B[2, 1] == -1
+    msgs.clear(); from_tminterface_script("0-100 press up\n", warn=msgs.append)
+    assert not msgs
+
+
+def test_run_laps_finish_without_plugin_finish_time_uses_the_game_clock():
+    g = _GlitchGame()
+    class NoFinishTime(_GlitchGame):
+        def _tel(self):
+            t = super()._tel(); t.extra.pop("t_finish", None); return t
+    r = run_laps(NoFinishTime(), OpenLoopController(np.tile([0.0, 1.0], (2000, 1))), laps=1, log=lambda s: None)[0]
+    assert r["finished"] and r["time"] is not None and abs(r["time"] - 20.0) < 0.05

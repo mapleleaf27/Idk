@@ -160,8 +160,10 @@ def game_bruteforce(game, actions, dt: float = 0.02, iters_per_segment: int = 60
             f"{res.suspect_rejected} suspect rejected)")
         _, g_new, _, _ = pl.play(s0, A, 0)                       # checkpoint ticks after this segment may have moved
         seg_ticks = [0] + sorted(g_new)
-        if checkpoint_path:
-            np.save(checkpoint_path, A)
+        if checkpoint_path:                                     # atomic: a Ctrl+C mid-write keeps the previous file intact
+            with open(checkpoint_path + ".tmp", "wb") as f:
+                np.save(f, A)
+            os.replace(checkpoint_path + ".tmp", checkpoint_path)
     t_check, _, sus, _ = pl.play(s0, A, 0)                        # final confirmation replay from the race start
     if sus or abs(t_check - t_best) > 1e-6:
         raise RuntimeError(f"final replay gave {t_check:.3f}s (suspect={sus}) instead of {t_best:.3f}s: the game is not "
@@ -189,7 +191,7 @@ def to_tminterface_script(actions, period_ms: int = 20) -> str:
     return "\n".join(lines) + "\n"
 
 
-def from_tminterface_script(text: str, period_ms: int = 20) -> np.ndarray:
+def from_tminterface_script(text: str, period_ms: int = 20, warn=print) -> np.ndarray:
     """A TMInterface input script ("<ms> press|rel <key>" and "<from>-<to> press <key>" lines) -> (T, 2) digital actions.
     Keys: up/down/left/right (also "accelerate"/"brake"/"steer left"-style aliases are NOT guessed: unknown lines are an error,
     so a misread script cannot silently become a different lap). Times are rounded down to the decision period."""
@@ -223,6 +225,11 @@ def from_tminterface_script(text: str, period_ms: int = 20) -> np.ndarray:
             state[events[i][1]] = events[i][2]; i += 1
         for k in held:
             held[k][step] = state[k]
+    both_steer, both_pedal = int(np.sum(held["left"] & held["right"])), int(np.sum(held["up"] & held["down"]))
+    if both_steer or both_pedal:                     # the engine's action space cannot hold these: say so, never silently change a lap
+        warn(f"WARNING: the script holds left+right together in {both_steer} steps and up+down (gas+brake) in {both_pedal} steps. "
+             "The engine cannot represent that: left+right becomes no steering and gas+brake becomes brake only, so the imported lap "
+             "may differ from the original. real-optimise replays it first and reports its real time.")
     steer = np.where(held["left"] & ~held["right"], 1.0, np.where(held["right"] & ~held["left"], -1.0, 0.0))
     pedal = np.where(held["down"], -1.0, np.where(held["up"], 1.0, 0.0))
     return np.stack([steer, pedal], 1)

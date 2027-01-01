@@ -75,6 +75,8 @@ def run_laps(game, controller, laps=5, max_seconds=180.0, stall_s=8.0, logger: R
             if stalled:
                 break
         tf = tel.extra.get("t_finish") if tel.finished else None
+        if tel.finished and tf is None:               # a finish without the plugin's finish time: fall back to the game clock
+            tf = tel.t
         summ = {"lap": k, "finished": bool(tel.finished), "time": float(tf) if tf is not None else None, "failed": bool(tel.failed),
                 "stalled": bool(stalled), "steps": n, "gates": tel.gates_passed,
                 "cp_times_ms": tel.extra.get("cp_times_ms"), "last_t": tel.t}

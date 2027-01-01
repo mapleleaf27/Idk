@@ -174,3 +174,15 @@ New:
 - `velocity real-optimise` and `velocity real-replay`.
 - TMInterface input-script export (format unverified).
 - Tests: `tests/test_game_bruteforce.py`.
+
+## Bug fixes (real-game commands)
+- `real-finetune` / `real-pipeline`:
+  - checkpoints are written atomically, so a Ctrl+C mid-write no longer corrupts them;
+  - they refuse to resume a checkpoint from a different policy, map or start lap (before, they resumed it silently).
+- `real-finetune` checks that two laps are identical before it spends its budget.
+- `real-optimise`: the partial-inputs file is written atomically.
+- TMInterface script import warns when the script holds left+right or gas+brake together, which the engine cannot
+  represent (before, the lap changed silently).
+- `run_laps`: a finish without the plugin's finish time falls back to the game clock (before, the lap time was None
+  and in-game fine-tuning crashed).
+- Defaults: `real-finetune` sigma 0.04, lr 0.01 (tuned and confirmed in sim; see ENGINES.md).
