@@ -1,1 +1,25 @@
 2026-12-29T03:15 start: stop 2027-01-04T08:00:00.000Z, best none (original bots)
+2026-12-29T03:32 iteration 1: collected 40 matches with the original bots
+2026-12-29T03:32   kill network 24: held-out AUC 0.8095 on 12546 shots (146 kills)
+2026-12-29T03:33   kill network 64,32,16: held-out AUC 0.7928 on 12546 shots (146 kills)
+2026-12-29T03:33   own-shell network: held-out AUC 0.1489 (16 own-shell deaths)
+2026-12-29T03:37 iteration 1: kill network 24 (AUC 0.8095), extra shots for the top 1% of passed-up chances (score 0.0749): stage 1 -22 (34/47 vs 53/44) rejected
+2026-12-29T03:55 iteration 2: collected 40 matches with the original bots
+2026-12-29T03:55   kill network 48,24: held-out AUC 0.7211 on 26107 shots (299 kills)
+2026-12-29T03:56   kill network 128,64: held-out AUC 0.765 on 26107 shots (299 kills)
+2026-12-29T03:56   own-shell network: held-out AUC 0.5139 (32 own-shell deaths)
+2026-12-29T04:00 iteration 2: kill network 128,64 (AUC 0.765), extra shots for the top 5% of passed-up chances (score 0.0279): stage 1 +13 (50/49 vs 39/51), checking fresh matches
+2026-12-29T04:05 iteration 2: stage 2 -3 (44/49 vs 46/48) rejected
+2026-12-29T04:22 iteration 3: collected 40 matches with the original bots
+2026-12-29T04:22   kill network 32,16: held-out AUC 0.8291 on 38566 shots (441 kills)
+2026-12-29T04:22   kill network 64,32: held-out AUC 0.8316 on 38566 shots (441 kills)
+2026-12-29T04:22   own-shell network: held-out AUC 0.2399 (48 own-shell deaths)
+2026-12-29T04:27 iteration 3: kill network 64,32 (AUC 0.8316), extra shots for the top 0.5% of passed-up chances (score 0.0471): stage 1 -6 (41/49 vs 44/46) rejected
+2026-12-29T04:43 iteration 4: collected 40 matches with the original bots
+2026-12-29T04:43   kill network 24: held-out AUC 0.8261 on 51843 shots (594 kills)
+2026-12-29T04:43   kill network 64,32,16: held-out AUC 0.8055 on 51843 shots (594 kills)
+2026-12-29T04:43   own-shell network: held-out AUC 0.384 (62 own-shell deaths)
+2026-12-29T04:48 iteration 4: kill network 24 (AUC 0.8261), extra shots for the top 3% of passed-up chances (score 0.0162): stage 1 +29 (59/49 vs 33/52), checking fresh matches
+2026-12-29T04:53 iteration 4: stage 2 +8 (51/50 vs 40/47), final gate vs the original bots
+2026-12-29T05:02 iteration 4: ACCEPTED kill network 24 (AUC 0.8261), extra shots for the top 3% of passed-up chances (score 0.0162): vs original +17 (44/50 vs 43/53; 50/46 vs 37/46)
+2026-12-29T05:02 chunk done (resume to continue)
