@@ -42,6 +42,10 @@ class DRConfig:
     hw_scale: tuple = (0.8, 1.2)
     bias_frac: float = 0.25                  # max lateral reference-line shift, as a fraction of the half-width
     bias_lam: tuple = (150.0, 450.0)
+    hw_const_p: float = 0.0                  # probability that a scenario sees a CONSTANT perceived width (like a recorded route)
+    hw_const: tuple = (0.6, 1.4)             # ... drawn as this factor x the track's mean half-width
+    vel_heading_p: float = 0.0               # probability that a scenario OBSERVES like TM2020: heading = direction of travel,
+                                             # lateral velocity 0, yaw rate from that heading (the grab-data plugin gives no heading)
 
     def sample(self, S, rng, halfw_mean):
         """One perturbation per scenario slot (shared by every candidate: common random numbers)."""
@@ -54,6 +58,11 @@ class DRConfig:
                "delay": rng.random(S) < self.delay_p, "fdr": fdr}
         if self.wall_e != (0.0, 0.0) and tuple(self.wall_e) != (0.0, 0.0):
             out["wall_e"] = rng.uniform(*self.wall_e, S)       # drawn last: recipes without bounce keep their random stream
+        if self.hw_const_p > 0:                                # drawn after everything: older recipes keep their random stream
+            on = rng.random(S) < self.hw_const_p
+            fdr["hw_const"] = np.where(on, rng.uniform(*self.hw_const, S) * halfw_mean, np.nan)
+        if self.vel_heading_p > 0:
+            out["vel_heading"] = rng.random(S) < self.vel_heading_p if self.vel_heading_p < 1 else np.ones(S, bool)
         return out
 
 
@@ -173,8 +182,11 @@ def rollout_batch(theta, key, spec: PolicySpec, scen: Scenarios, dr: dict | None
     if dr["fdr"] is not None:
         f = dr["fdr"]
         fdr = FeatureDR(obs_noise=f["obs_noise"], hw_scale=tile(f["hw_scale"]), bias_amp=tile(f["bias_amp"]), bias_lam=tile(f["bias_lam"]),
-                        bias_phase=tile(f["bias_phase"]), rng=np.random.default_rng(noise_seed))
+                        bias_phase=tile(f["bias_phase"]), hw_const=tile(f["hw_const"]) if "hw_const" in f else None,
+                        rng=np.random.default_rng(noise_seed))
     delay = tile(dr["delay"]).astype(bool)
+    vh = tile(dr["vel_heading"]).astype(bool) if "vel_heading" in dr else None
+    psi_obs = sim.psi.copy() if vh is not None else None
     st = (type(feat).new_state if v3 else RouteFeaturesV2.new_state)(B)
     gate_s = gate_arclengths(world, route); G = len(gate_s)
     s_max, last_gain = np.zeros(B), np.zeros(B)
@@ -187,7 +199,17 @@ def rollout_batch(theta, key, spec: PolicySpec, scen: Scenarios, dr: dict | None
         rec = Recovery(B, dt * hold)
     while sim.active.any():
         if k % hold == 0:
-            obs = feat.features(sim.x, sim.y, sim.psi, sim.u, sim.w, sim.r, sim.air, st, spec, fdr)
+            o_psi, o_u, o_w, o_r = sim.psi, sim.u, sim.w, sim.r
+            if vh is not None:                        # TM2020-like observation (perception.StateEstimator with heading=None)
+                spd = np.hypot(sim.u, sim.w)
+                course = sim.psi + np.arctan2(sim.w, sim.u)
+                new_psi = np.where(spd > 2.0, course, psi_obs)
+                r_obs = np.arctan2(np.sin(new_psi - psi_obs), np.cos(new_psi - psi_obs)) / (dt * hold)
+                psi_obs = new_psi
+                u_obs = np.where(spd > 2.0, spd, spd * np.cos(course - psi_obs))   # projection on the held heading when slow
+                o_psi, o_u = np.where(vh, psi_obs, sim.psi), np.where(vh, u_obs, sim.u)
+                o_w, o_r = np.where(vh, 0.0, sim.w), np.where(vh, r_obs, sim.r)
+            obs = feat.features(sim.x, sim.y, o_psi, o_u, o_w, o_r, sim.air, st, spec, fdr)
             out = forward2(theta, obs.reshape(N, S, -1), spec).reshape(B, 2)
             cmd_prev, cmd_now = cmd_now, quantise(out, spec.action_mode)
             applied = np.where(delay[:, None], cmd_prev, cmd_now)
@@ -196,8 +218,8 @@ def rollout_batch(theta, key, spec: PolicySpec, scen: Scenarios, dr: dict | None
                     gdx, gdy = feat.geo.direction(sim.gates_passed, sim.x, sim.y)
                     herr = np.arctan2(gdy, gdx) - sim.psi
                 else:
-                    herr = route.heading[st["idx"]] - sim.psi
-                applied, rec_on = rec.apply(applied, sim.u, herr)
+                    herr = route.heading[st["idx"]] - o_psi
+                applied, rec_on = rec.apply(applied, o_u, herr)
                 last_gain = np.where(rec_on & (rec.count <= 6), sim.t, last_gain)   # a recovery manoeuvre is not a stall (bounded)
             st["prev"] = applied.copy()
         idx = st["idx"]                               # always current: located after every physics step below

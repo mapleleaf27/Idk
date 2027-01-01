@@ -143,6 +143,8 @@ class FeatureDR:
     bias_amp: np.ndarray | float = 0.0   # reference line is not the centre line: lateral shift b(s) = amp*sin(2*pi*s/lam + phase)
     bias_lam: np.ndarray | float = 300.0
     bias_phase: np.ndarray | float = 0.0
+    hw_const: np.ndarray | float | None = None   # per car: perceived half-width is this CONSTANT (a recorded route has one
+                                                 # user-typed width everywhere); NaN = use hw_scale * true width
     rng: np.random.Generator | None = None
 
 
@@ -198,6 +200,9 @@ class RouteFeaturesV2:
             off, herr = off - b, herr + np.arctan(db)
             head = [h + np.arctan(db) for h in head]
             hw_now, hw30 = hw_now * dr.hw_scale, hw30 * dr.hw_scale
+            if dr.hw_const is not None:
+                hc = np.broadcast_to(np.asarray(dr.hw_const, float), np.shape(hw_now))
+                hw_now, hw30 = np.where(np.isfinite(hc), hc, hw_now), np.where(np.isfinite(hc), hc, hw30)
             if dr.obs_noise > 0 and dr.rng is not None:
                 n = dr.rng.standard_normal((6, B)) * dr.obs_noise
                 uu, ww, rr = uu + 3.0 * n[0], ww + 0.5 * n[1], rr + 0.05 * n[2]

@@ -41,6 +41,8 @@ def args():
     p.add_argument("--gens", type=int, default=300); p.add_argument("--pop", type=int, default=384); p.add_argument("--hidden", default="64,64")
     p.add_argument("--lr", type=float, default=0.02); p.add_argument("--sigma", type=float, default=0.05)
     p.add_argument("--reuse", default="", help="comma list of already-trained theta .npy files (same spec) to include in selection")
+    p.add_argument("--vel-heading", action="store_true",
+                   help="train AND evaluate with TM2020-like observations (heading = direction of travel, no slip)")
     p.add_argument("--fresh-lo", type=int, required=True); p.add_argument("--promote-to", required=True)
     return p.parse_args()
 
@@ -52,12 +54,20 @@ OUT = os.path.join(ROOT, "runs", "campaign", A.name)
 os.makedirs(OUT, exist_ok=True)
 FRESH = list(range(A.fresh_lo, A.fresh_lo + 64))
 CONDS = E["conds"]()
+if A.vel_heading:                                   # every condition observed like the TM2020 plugin reports it
+    def _vh(c):
+        vp = c["vp"]
+        dr = c.get("dr") or DRConfig(vehicle={}, mu_scale=(1, 1), wall_fric=(vp.wall_fric, vp.wall_fric), delay_p=0.0, obs_noise=0.0,
+                                     hw_scale=(1, 1), bias_frac=0.0)
+        return {**c, "dr": replace(dr, vel_heading_p=1.0)}
+    CONDS = {f"velhead_{k}": _vh(c) for k, c in CONDS.items()}
 SEEDS = [int(s) for s in A.seeds.split(",") if s != ""]
 
 
 def cfg_for(seed, workers):
     return TrainConfig(spec=SPEC, generations=A.gens, popsize=A.pop, tracks_per_gen=4, scenarios=2, contact_w=4.0, dt=E["dt"], hold=E["hold"],
-                       workers=workers, seed=A.seed_offset + seed, vehicle=VP, recover=True, schedule="cosine", dr=E["train_dr"](),
+                       workers=workers, seed=A.seed_offset + seed, vehicle=VP, recover=True, schedule="cosine",
+                       dr=replace(E["train_dr"](), vel_heading_p=1.0) if A.vel_heading else E["train_dr"](),
                        lr=A.lr, sigma=A.sigma)
 
 
