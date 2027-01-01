@@ -98,7 +98,7 @@ def test_tm2020_default_policy_finishes_on_mock():
     from velocity.policy_api import NNPolicy
     from velocity.learning.nn_train2 import track_for
     w, r, _ = track_for(700001)
-    clock, pad = ScaledClock(4.0), MockPad()
+    clock, pad = ScaledClock(1.0), MockPad()      # real time: at 4x, a loaded CPU (parallel tests) delays decisions 4x more
     m = MockGrabDataPlugin(w, pad, clock); m.start()
     psi0 = float(np.arctan2(*(r.pts[3] - r.pts[0])[::-1]))
     g = TM2020Game(GrabDataClient(port=m.port, clock=clock), pad=pad, frame=GameFrame(mirror=True, probed=True), environment="mock",
@@ -107,7 +107,9 @@ def test_tm2020_default_policy_finishes_on_mock():
         res = run_laps(g, NNPolicy("runs/editions/tm2020/policy_v3.json", r).ctl, laps=1, log=lambda s: None)
     finally:
         m.stop = True; g.close()
-    assert res[0]["finished"], res[0]
+    if not res[0]["finished"] and m.max_burst > 4:        # > 40 ms of physics with stale inputs: the CPU was too loaded
+        pytest.skip(f"the mock fell behind real time (max burst {m.max_burst} ticks): CPU too busy for a real-time test")
+    assert res[0]["finished"], (res[0], m.max_burst)
 
 
 def test_velocity_fit_ignores_frames_before_a_restart():

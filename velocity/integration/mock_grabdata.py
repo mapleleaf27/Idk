@@ -47,6 +47,7 @@ class MockGrabDataPlugin(threading.Thread):
         self.port = self.srv.getsockname()[1]
         self.stop, self.error, self.n_resets, self.frames = False, None, 0, 0
         self.t_start, self.sim_t, self.finish_time = None, 0.0, None
+        self.max_burst = 0       # most physics ticks run in one catch-up with the same (stale) inputs: the mock's own lateness
 
     def _restart(self):
         self.sim.reset()
@@ -74,11 +75,15 @@ class MockGrabDataPlugin(threading.Thread):
                 if BUTTON_B in taps:
                     self._restart()
                 now = self.clock.now()
+                burst = 0
                 while self.t_start + self.sim_t + self.dt <= now and not bool(self.sim.finished[0]):
+                    burst += 1
                     self.sim.step(np.array([-stick]), np.array([gas]), np.array([brake]))   # pad: +x = right; sim: +steer = left
                     self.sim_t += self.dt
                     if bool(self.sim.finished[0]):
                         self.finish_time = self.sim_t
+                if self.sim_t > 0:
+                    self.max_burst = max(self.max_burst, burst)
                 c.sendall(pack_frame(self._frame()))
                 self.frames += 1
                 self.clock.sleep(1.0 / self.fps)

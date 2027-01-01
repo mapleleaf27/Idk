@@ -163,6 +163,8 @@ velocity --edition tm2020 real-record --frame runs\real\frame2020.json --halfw 4
 velocity --edition tm2020 real-run runs\editions\tm2020\policy_v3.json --frame runs\real\frame2020.json --route runs\real\route2020.json --laps 10 --label first
 ```
 Notes:
+- **Never train (`learn2`) while TM2020 is being driven by the engine.** It runs in real time, so a busy CPU makes it react
+  late. In a dry run under full CPU load, the default AI crashed even though no decision was logged as late.
 - TM2020 runs in **real time**, so lap times are wall-clock estimates. The game's own time on the end screen is the
   official number; write it down.
 - Keep the game window in focus and do not touch the controller while the engine drives.

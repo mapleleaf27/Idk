@@ -186,3 +186,9 @@ New:
 - `run_laps`: a finish without the plugin's finish time falls back to the game clock (before, the lap time was None
   and in-game fine-tuning crashed).
 - Defaults: `real-finetune` sigma 0.04, lr 0.01 (tuned and confirmed in sim; see ENGINES.md).
+- Mock plugins use the same car the policies were trained on: `game_like_params()` (reverse + exact rotation).
+- TM2020 velocity: a least-squares fit over the last 0.12 s of frames instead of a jittery two-point difference.
+  Before, the default TM2020 policy crashed on the mock.
+- The TM2020 mock records its own lateness (`max_burst`). The real-time regression test skips only when the mock
+  measurably fell behind real time.
+- Guide: cautious `--halfw` (the narrowest place); never train while the engine drives TM2020.
