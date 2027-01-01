@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { HIGHEST, LOWEST, isRight, puzzleAt, THEMES, type Puzzle } from '../shared/puzzles.ts';
 import { isProvisional } from '../shared/rating.ts';
 import { checkSquare, legalMoves, play, sanMoves } from '../shared/variants.ts';
-import { Board } from './lib.tsx';
+import { Board, useChosenInView } from './lib.tsx';
 import { PlayBoard } from './play/board.tsx';
 import { Steps, useBrowse } from './play/parts.tsx';
 import { bandsAround, dailyPuzzle, dayOf, daysInARow, keepRecord, loadBand, pickPuzzle, puzzleRecord, usePuzzleRecord, withPuzzle, type Kind } from './puzzle-store.ts';
@@ -146,20 +146,21 @@ function Stream({ theme }: { theme: string | null }) {
   </>}</Solve>;
 }
 
-function useDaily(): { day: string; puzzle: Puzzle | null; error: string } {
+function useDaily(): { day: string; puzzle: Puzzle | null; error: string; again: () => void } {
   const [day] = useState(() => dayOf(Date.now()));
   const [s, set] = useState<{ puzzle: Puzzle | null; error: string }>({ puzzle: null, error: '' });
-  useEffect(() => { let live = true; dailyPuzzle(day).then(puzzle => live && set({ puzzle, error: '' }), x => live && set({ puzzle: null, error: (x as Error).message })); return () => { live = false; }; }, [day]);
-  return { day, ...s };
+  const [tries, setTries] = useState(0);
+  useEffect(() => { let live = true; dailyPuzzle(day).then(puzzle => live && set({ puzzle, error: '' }), x => live && set({ puzzle: null, error: (x as Error).message })); return () => { live = false; }; }, [day, tries]);
+  return { day, ...s, again: () => setTries(n => n + 1) };
 }
 
 function Daily() {
-  const { day, puzzle, error } = useDaily(), r = usePuzzleRecord();
-  if (error) return <p className="notice bad" role="alert">{error}</p>;
+  const { day, puzzle, error, again } = useDaily(), r = usePuzzleRecord();
+  if (error) return <div className="notice bad" role="alert"><p>{error}</p><button onClick={again}>Try again</button></div>;
   if (!puzzle) return <p className="muted" role="status">Setting up the board…</p>;
   const row = daysInARow(r.daily, day);
   return <Solve puzzle={puzzle} onResult={ok => keep(puzzle, ok, 'daily')}>{over => <>
-    <p>{day in r.daily ? (r.daily[day] ? 'You solved today’s puzzle.' : 'You needed help with today’s puzzle.') : 'Everyone gets the same puzzle today.'} {row > 0 && <b>{row} {row === 1 ? 'day' : 'days'} in a row.</b>}</p>
+    <p>{day in r.daily ? (r.daily[day] ? 'You solved today’s puzzle.' : 'Today’s puzzle counts as solved only without a mistake or a hint.') : 'Everyone gets the same puzzle today.'} {row > 0 && <b>{row} {row === 1 ? 'day' : 'days'} in a row.</b>}</p>
     {over && <p className="actions"><a className="button primary lg" href="#/puzzles">More puzzles</a></p>}
     <p className="muted">A new one comes at midnight UTC. It does not change your rating.</p>
   </>}</Solve>;
@@ -208,12 +209,12 @@ function Runs({ kind }: { kind: Run }) {
     setGame(g);
     if (g.missed.length >= rule.lives) setTimeout(() => finish(g), 700); else setTimeout(() => deal(g), ok ? 320 : 700);
   };
-  if (error) return <p className="notice bad" role="alert">{error}</p>;
+  if (error) return <div className="notice bad" role="alert"><p>{error}</p><button onClick={start}>Try again</button></div>;
   if (!playing) return (
     <section className="run-card">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={rule.icon} /></svg>
       <h2>{over ? `${over.solved} solved` : rule.name}</h2>
-      <p role="status">{over ? (over.record ? 'Your best yet.' : `Your best is ${r.best[kind]}.`) : rule.rule}{over && game && game.top > 0 && ` The hardest was rated ${game.top}.`}</p>
+      <p role="status">{over ? (over.record ? 'Your best yet.' : r.best[kind] > 0 ? `Your best is ${r.best[kind]}.` : rule.rule) : rule.rule}{over && game && game.top > 0 && ` The hardest was rated ${game.top}.`}</p>
       {!over && r.best[kind] > 0 && <p className="muted">Your best is {r.best[kind]}.</p>}
       <p className="actions"><button className="primary lg" autoFocus={!!over} onClick={start}>{over ? 'Again' : 'Start'}</button></p>
       {over && game && game.missed.length > 0 && <><h3>{game.missed.length === 1 ? 'The one you missed' : 'The ones you missed'}</h3>
@@ -240,11 +241,10 @@ function Themes() {
 
 const TABS = [['', 'For you'], ['daily', 'Today’s puzzle'], ['themes', 'Themes'], ['climb', 'Climb'], ['clock', 'Three minutes']] as const;
 export function Puzzles({ tab }: { tab: string }) {
-  const theme = themeOf(tab), tabs = useRef<HTMLElement>(null);
-  useEffect(() => { const box = tabs.current, on = box?.querySelector<HTMLElement>('[aria-current]'); if (box && on) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.clientWidth) / 2; }, [tab]);
+  const theme = themeOf(tab), tabs = useChosenInView<HTMLElement>(tab);
   return (
     <>
-      <header className="page-head"><h1>Puzzles</h1></header>
+      <header className="page"><h1>Puzzles</h1></header>
       <nav className="tabs" ref={tabs} aria-label="Kinds of puzzle">{TABS.map(([id, name]) => <a key={id} href={`#/puzzles${id && `/${id}`}`} aria-current={(theme ? 'themes' : tab) === id ? 'page' : undefined}>{name}</a>)}</nav>
       {theme ? <><p className="theme-head"><b>{theme.name}.</b> {theme.hint} Practice does not change your rating. <a href="#/puzzles/themes">All themes</a></p><Stream key={theme.id} theme={theme.id} /></>
         : tab === 'daily' ? <Daily /> : tab === 'themes' ? <Themes /> : tab === 'climb' || tab === 'clock' ? <Runs key={tab} kind={tab} />

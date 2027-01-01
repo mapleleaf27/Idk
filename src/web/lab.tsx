@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { WEIGHTS, type Component, type Disagreement, type Fact } from '../shared/disagreement.ts';
+import { limitWords } from '../shared/labels.ts';
 import { replay, type SummaryLine } from '../shared/uci.ts';
 import { scoreText } from './analyse.tsx';
 import { Board, Loaded, useLoad } from './lib.tsx';
@@ -31,7 +32,7 @@ export function Lab({ id, status }: { id: string; status: string }) {
   }, [busy, reload]);
   return (
     <Loaded q={q}>{({ items, engines, scorer }) => {
-      if (!items.length) return <p className="empty">No positions.</p>;
+      if (!items.length) return status === 'configured' ? null : <p className="empty">No position was compared.</p>;
       const current = items.find(i => i.position === selected) ?? items[0]!;
       const fen = current.fen;
       const turn = fen.split(' ')[1] === 'w' ? 'White' : 'Black';
@@ -39,7 +40,7 @@ export function Lab({ id, status }: { id: string; status: string }) {
       return (
         <>
           <h2>Where the engines disagree</h2>
-          <dl className="facts"><dt>Engine A</dt><dd>{engines[0]!.name}, {engines[0]!.limit.value} {engines[0]!.limit.type}</dd><dt>Engine B</dt><dd>{engines[1]!.name}, {engines[1]!.limit.value} {engines[1]!.limit.type}</dd></dl>
+          <dl className="facts"><dt>Engine A</dt><dd>{engines[0]!.name}, {limitWords(engines[0]!.limit)}</dd><dt>Engine B</dt><dd>{engines[1]!.name}, {limitWords(engines[1]!.limit)}</dd></dl>
           <p className="notice">The score ranks positions by research interest. It is not a measure of which engine is right, and scores from different engines are never compared directly. Weights are starting values chosen by hand ({scorer.version}).{human && ' One engine here imitates human play: a difference from it shows a search choice against a likely human choice, not an error in either.'}</p>
           <div className="scroll"><table aria-label="Disagreements">
             <thead><tr><th>Position</th><th>Score</th><th>Engine A move</th><th>Engine B move</th><th>Status</th></tr></thead>

@@ -34,11 +34,11 @@ try {
   await page.getByRole('region', { name: 'Your points' }).waitFor();
   await page.goto(`${off.url}/#/rewards/earn`);
   await page.getByRole('heading', { name: 'Ways to earn points' }).waitFor();
-  await page.getByText(/20 points for each finished rated online game of at least 20 plies/).waitFor();
-  await page.getByText(/One-off points for reaching first rated game \(100\)/).waitFor();
+  await page.getByText(/20 points for each finished rated online game of at least 10 moves by each side/).waitFor();
+  await page.locator('.milestones li', { hasText: 'First rated game' }).getByText('100 points').waitFor();
   await page.getByText('What is free, and what is a perk').click();
   await page.getByText(/Free for everyone, always/).waitFor();
-  await page.getByText(/Milestones \(0 of 7\)/).waitFor();
+  await page.getByText('You have reached 0 of 7.').waitFor();
   await page.goto(`${off.url}/#/rewards`);
   await page.getByRole('article', { name: 'Deep review' }).getByRole('button', { name: /^Buy for 25,000/ }).waitFor();
   assert.equal(await page.getByRole('button', { name: /^Pay / }).count(), 0, 'no money buttons when payments are off');

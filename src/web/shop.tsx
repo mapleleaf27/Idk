@@ -5,7 +5,7 @@ import { characterOf } from '../shared/characters.ts';
 import { pieceSetOf } from '../shared/piece-sets.ts';
 import { DEFAULT_EQUIPPED, itemById, NEVER_PAID, priceAt, SHOP, unlockText, type Equipped, type ItemKind, type ShopItem } from '../shared/rewards.ts';
 import { boardClass, finishOf, rewardKey } from './cosmetics.ts';
-import { api, Board, pieceContent } from './lib.tsx';
+import { api, Board, pieceContent, useChosenInView } from './lib.tsx';
 import { filterItems, KIND_TITLE, KINDS, type Filters, type Show, type Sort } from './listing.ts';
 import { Board3DView } from './play/board3d.tsx';
 import type { Me } from './rewards.tsx';
@@ -106,11 +106,13 @@ function Card({ item, me, guest, onDone, side, pay, trying, onTry }: CardProps) 
   const tried = wearable(item) && wears(trying, item.id);
   const state = !owned ? '' : on ? (item.kind === 'finish' ? `on ${onWhite && onBlack ? 'both sides' : onWhite ? 'White' : 'Black'}` : 'in use') : 'owned';
   const preview = <Preview item={item} looks={e} />;
+  // Who made it stands on a line of its own.
+  const [, text, credit] = /^(.*?\.)\s+((?:Figure by|By|CC0, from) .+)$/.exec(item.description) ?? [, item.description, null];
   return (
     <article aria-label={labelOf(item)} className={`card${item.unlock ? ' earned' : ''}${item.unlock && !owned ? ' lock' : ''}${tried ? ' tried' : ''}`}>
       {wearable(item) ? <button type="button" className="card-preview" aria-label={`Try ${labelOf(item)}`} aria-pressed={tried} onClick={() => onTry(item)}>{preview}</button> : <div className="card-preview">{preview}</div>}
       <div className="card-head"><h4>{item.name}</h4>{state && <small className={on ? 'state on' : 'state'}>{state}</small>}</div>
-      <p className="muted" title={item.description}>{item.description}</p>
+      <p className="muted">{text}</p>{credit && <small className="credit">{credit}</small>}
       <div className="actions">
         {!owned && item.unlock ? <p className="locked">🔒 {unlockText(item.unlock)}</p>
           : !owned && guest ? <a className="button" href="#/rewards/key">{num(price)} points</a>
@@ -161,7 +163,7 @@ function TryOn({ me, guest, trying, reset, onDone }: { me: Me; guest: boolean; t
       {trying && <div className="actions">
         {guest ? <a className="button primary" href="#/rewards/key">Get a key to use this</a>
           : locked.length ? <p className="locked">{locked.map(i => i.name).join(', ')} {locked.length === 1 ? 'is' : 'are'} earned, not sold.</p>
-          : <button className="primary" disabled={busy || me.balance < total} onClick={wearAll}>{buyable.length ? `Buy ${buyable.length === 1 ? 'it' : `all ${buyable.length}`} for ${num(total)} and wear` : 'Wear this'}</button>}
+          : <button className="primary" disabled={busy || me.balance < total} onClick={wearAll}>{buyable.length ? `Buy and wear: ${num(total)}` : 'Wear this'}</button>}
         <button type="button" disabled={busy} onClick={reset}>Reset</button>
       </div>}
       {trying && !guest && !locked.length && me.balance < total && <p className="muted">You have {num(me.balance)} points: {num(total - me.balance)} more needed. <a href="#/rewards/earn">Ways to earn</a></p>}
@@ -171,10 +173,15 @@ function TryOn({ me, guest, trying, reset, onDone }: { me: Me; guest: boolean; t
 }
 
 const NO_FILTERS: Filters = { view: 'featured', cat: '', q: '', show: 'all', sort: 'default' };
+/** What another page asked for in the address (#/rewards?kind=board&cat=Characters), or the filters last used in this tab. */
+const opening = (): Filters => {
+  const q = new URLSearchParams(location.hash.split('?')[1]), kind = KINDS.find(k => k.id === q.get('kind'));
+  return kind ? { ...NO_FILTERS, view: kind.id, cat: q.get('cat') ?? '' } : saved();
+};
 const saved = (): Filters => { try { return { ...NO_FILTERS, ...JSON.parse(sessionStorage.getItem('ucrn-shop') ?? '{}') }; } catch { return NO_FILTERS; } };
 
 export function Shop({ me, guest, onDone, pay, mine = false }: { me: Me; guest: boolean; onDone: (m: Me) => void; pay: PayConfig | null; mine?: boolean }) {
-  const [f, setF] = useState<Filters>(() => mine ? { ...NO_FILTERS, show: 'owned', view: 'board' } : saved());
+  const [f, setF] = useState<Filters>(() => mine ? { ...NO_FILTERS, show: 'owned', view: 'board' } : opening());
   const set = (p: Partial<Filters>) => setF(old => { const next = { ...old, ...p }; if (!mine) sessionStorage.setItem('ucrn-shop', JSON.stringify(next)); return next; });
   const [trying, setTrying] = useState<Equipped | null>(null);
   const [side, setSide] = useState<Side>('both');
@@ -191,6 +198,7 @@ export function Shop({ me, guest, onDone, pay, mine = false }: { me: Me; guest: 
   const items = useMemo(() => filterItems(f, me), [f, me]);
   const cats = kind && !searching ? [...new Set(SHOP.filter(i => i.kind === kind && (!mine || me.owned.includes(i.id))).map(i => i.category!))] : [];
   const nameOf = (id: string | null) => (id ? itemById(id)?.name ?? id : 'none');
+  const kinds = useChosenInView<HTMLDivElement>(searching ? '' : f.view);
   const count = (k: ItemKind) => SHOP.filter(i => i.kind === k && (!mine || me.owned.includes(i.id))).length;
 
   const featured = (): ReactNode => {
@@ -218,7 +226,7 @@ export function Shop({ me, guest, onDone, pay, mine = false }: { me: Me; guest: 
   return (
     <section aria-label={mine ? 'Your items' : 'Shop'} className="shop-page">
       <div className="shop-tools">
-        <div className="kinds" role="group" aria-label="Kinds of item">
+        <div className="kinds" ref={kinds} role="group" aria-label="Kinds of item">
           {!mine && <button type="button" aria-pressed={!searching && f.view === 'featured'} onClick={() => set({ ...NO_FILTERS, sort: f.sort })}>Featured</button>}
           {KINDS.filter(k => count(k.id) > 0).map(k => <button type="button" key={k.id} aria-pressed={!searching && f.view === k.id} onClick={() => set({ view: k.id, cat: '', q: '' })}>{k.title} <small>{count(k.id)}</small></button>)}
         </div>

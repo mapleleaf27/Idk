@@ -1,6 +1,6 @@
 # UCRN API Specification (v1)
 
-Endpoints for milestones 1 to 8 are built and tested; only those marked 10 are design. Base path `/api`. JSON only. Same-origin; no CORS headers are emitted unless an origin is configured.
+Every endpoint here is built and tested, except `GET /benchmarks`. Base path `/api`. JSON only. Same-origin; no CORS headers are emitted unless an origin is configured.
 
 ## Conventions
 
@@ -8,7 +8,7 @@ Endpoints for milestones 1 to 8 are built and tested; only those marked 10 are d
 - **Pagination:** `?limit=` (default 25, max 100) and `?cursor=`; response `{"items":[],"nextCursor":null}`
 - **Validation:** schema-checked on the server; unknown fields rejected; body limit 16 KB unless stated
 - **Auth classes:** `public`; `admin` (session cookie obtained with the admin secret, `Origin` checked on writes); `worker` (`Authorization: Bearer <worker token>`); `lease` (worker token **plus** `X-Lease-Token`)
-- **Rate limits** are targets per minute. Limited so far: failed sign-ins and the worker routes, in memory, per Worker instance. Limits on other rows are not implemented
+- **Rate limits** are targets per minute. Enforced in memory, per Worker instance, for failed sign-ins, the worker routes, downloads, and everything under `/play`, `/proposals`, `/rewards` and `/pay`. The figures on the other read and admin rows are not enforced
 
 | Code | HTTP |
 |---|---|

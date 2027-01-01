@@ -2,6 +2,8 @@
 import { characterOf } from '../shared/characters.ts';
 import { priceAt, SHOP, type ItemKind, type ShopItem } from '../shared/rewards.ts';
 
+/** The engines that are part of the site's own code. */
+export const BUILT_IN_ENGINES = ['student', 'bot'] as const;
 /** Where an engine can run, from its builds. */
 export type Where = 'plays' | 'worker' | 'waiting' | 'none';
 export const ENGINE_FILTERS = [['all', 'All'], ['plays', 'Play here'], ['worker', 'Desktop worker'], ['waiting', 'Not running yet'], ['yours', 'Yours']] as const;

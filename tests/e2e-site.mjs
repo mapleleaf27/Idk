@@ -83,6 +83,15 @@ try {
   await a.locator('.help-body a[href="https://example.org/source"]').first().waitFor();
   step('Help opens at the section asked for, with the owner’s contact and source code addresses');
 
+  const broken = await browser.newPage();
+  await broken.route('**/api/engines?*', r => r.fulfill({ json: { items: 3, nextCursor: null } }));
+  await broken.goto(`${srv.url}/#/engines`);
+  await broken.getByRole('heading', { name: 'This page stopped working' }).waitFor();
+  await broken.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Puzzles' }).click();
+  await broken.getByRole('heading', { name: 'Puzzles', exact: true }).waitFor();
+  await broken.close();
+  step('a page that fails says so and leaves the menu and the other pages working');
+
   // Online: two browsers, one of which confirms each move.
   await a.goto(`${srv.url}/#/settings`);
   await a.getByRole('switch', { name: /Confirm each online move/ }).check();

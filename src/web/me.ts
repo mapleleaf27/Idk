@@ -22,6 +22,9 @@ function refresh(key: string): Promise<void> {
   return reply;
 }
 
+/** Asks the server for the account again: after a rated game, for example. */
+export const refreshMe = () => { const key = rewardKey(); if (key) void refresh(key); };
+
 /** The account of this browser's key, or null without a key or until the server answers. */
 export function useMe(): Me | null {
   const { key } = useCosmetics();

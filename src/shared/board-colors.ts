@@ -1,7 +1,7 @@
 // The two square colours of each board without a photo texture, for places that cannot draw its material: the 3D board and swatches.
 // The board's own styles are in src/web/looks.css and app.css.
 export const BOARD_COLORS: Record<string, [light: string, dark: string]> = {
-  'board-classic': ['#b9c3d0', '#6b7a90'], 'board-tournament': ['#eeeed2', '#769656'], 'board-walnut': ['#e3c79f', '#7a4e2d'],
+  'board-classic': ['#b9c3d0', '#6b7a90'], 'board-tournament': ['#eaf0e2', '#4f8a70'], 'board-walnut': ['#e3c79f', '#7a4e2d'],
   'board-marble': ['#e8e6e1', '#8d8b87'], 'board-ocean': ['#cfe8ef', '#2f6f8f'], 'board-midnight': ['#4a5260', '#232831'],
   'board-ivory': ['#f7efe0', '#221d1a'], 'board-royal': ['#e8c870', '#4e2580'], 'board-throne': ['#e2bb5e', '#7a1222'],
   'board-glass': ['#d6e6f7', '#6a8db5'], 'board-lux-rosewood': ['#ecd3a4', '#7d2f1d'], 'board-lux-walnut': ['#ecd3a4', '#5b3a22'],

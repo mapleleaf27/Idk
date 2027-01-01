@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Component, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Analyse } from './analyse.tsx';
 import { Contribute, ContributionBar } from './contribute.tsx';
@@ -94,11 +94,30 @@ function App() {
       </nav>
       {menu && <div className="menu-shade" onClick={() => setMenu(false)} />}
       <main id="main" tabIndex={-1}>
-        {section !== 'contribute' && <ContributionBar />}{!online && <p className="notice bad" role="status">You are offline. Nothing can be loaded or saved until you reconnect.</p>}{page}
-        <footer><span>UCRN is free software.</span>{([['docs/playing', 'How to play'], ['docs/fair-play', 'Fair play'], ['docs/privacy', 'Privacy'], ['docs/credits', 'Credits and source code']] as const).map(([to, label]) => <a key={to} href={`#/${to}`}>{label}</a>)}</footer>
+        {section !== 'contribute' && <ContributionBar />}{!online && <p className="notice bad" role="status">You are offline. Online games, the shop and anything else from the server will not load until you reconnect.</p>}
+        <PageGuard where={location.hash}>{page}</PageGuard>
+        <footer><span>UCRN is free software.</span>{([['docs/playing', 'How to play'], ['docs/fair-play', 'Fair play'], ['docs/privacy', 'Privacy'], ['docs/credits', 'Credits and licences']] as const).map(([to, label]) => <a key={to} href={`#/${to}`}>{label}</a>)}</footer>
       </main>
     </div>
   );
+}
+
+/** Keeps the menu on screen when a page fails; going to another page clears the message. */
+class PageGuard extends Component<{ where: string; children: ReactNode }, { error: Error | null }> {
+  override state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  override componentDidUpdate(before: { where: string }) { if (this.state.error && before.where !== this.props.where) this.setState({ error: null }); }
+  override render() {
+    const { error } = this.state;
+    return !error ? this.props.children : (
+      <div className="empty" role="alert">
+        <h1>This page stopped working</h1>
+        <p>Nothing kept in your browser was lost. Reload the page to try again.</p>
+        <p className="actions"><button className="primary" onClick={() => location.reload()}>Reload the page</button><a className="button" href="#/">Go to the home page</a></p>
+        <p className="muted">The browser reported: {error.message || String(error)}</p>
+      </div>
+    );
+  }
 }
 
 startPrefs();

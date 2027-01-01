@@ -1,9 +1,11 @@
 // Fair play in the browser.
 //
-// 1. While you play a rated game, the site's own engines are switched off in every tab of this browser: the Play page's computer
-//    opponents, Computer vs computer and the Analyse page refuse to start or to search (a lock in localStorage, renewed while the
-//    game page is open, announced to other tabs). This stops casual use of the site to cheat. It cannot stop an engine elsewhere:
-//    another browser, another device, a program. Those are what the statistical review (src/shared/fairplay.ts) is for.
+// 1. While you play an online game, rated or not, the site's own engines are switched off in every tab of this browser: the Play
+//    page's computer opponents, Computer vs computer, Review and Analyse refuse to start or to search (a lock in localStorage,
+//    renewed while the game page is open, announced to other tabs). In a game with a clock the lock outlasts the page: leaving it
+//    does not bring the engines back before the game ends or its clocks would have run out. This stops casual use of the site to
+//    cheat. It cannot stop an engine elsewhere: another browser, another device, a program. Those are what the statistical review
+//    (src/shared/fairplay.ts) is for.
 //
 // 2. For each of your moves in an online game, your page tells the server what it saw while you thought: how long it lost focus,
 //    whether the move came from a real click or key (a script's synthetic event is marked untrusted by the browser), whether the
@@ -21,37 +23,42 @@ const notify = () => { for (const l of listeners) l(); };
 chan?.addEventListener('message', notify);
 if (typeof window !== 'undefined') window.addEventListener('storage', e => { if (e.key === LOCK) notify(); });
 
-/** The id of the rated game being played in this browser, if any. */
-export function ratedGameInProgress(): string | null {
+/** The id of the online game being played in this browser, if any. */
+export function onlineGameInProgress(): string | null {
   try {
     const v = JSON.parse(localStorage.getItem(LOCK) ?? 'null') as { id: string; until: number } | null;
     return v && v.until > Date.now() ? v.id : null;
   } catch { return null; }
 }
 
-/** Holds the lock while a rated game is on screen; returns the function that releases it. */
-export function holdRatedLock(id: string): () => void {
-  const renew = () => { localStorage.setItem(LOCK, JSON.stringify({ id, until: Date.now() + LOCK_MS })); chan?.postMessage('lock'); notify(); };
+/**
+ * Holds the lock while an online game of yours is on screen; returns the function that lets go of it. `left` says how many
+ * milliseconds the game can still last by its clocks: 0 for a game that is over or has none.
+ */
+export function holdGameLock(id: string, left: () => number): () => void {
+  const hold = (ms: number) => { localStorage.setItem(LOCK, JSON.stringify({ id, until: Date.now() + ms })); chan?.postMessage('lock'); notify(); };
+  const renew = () => hold(Math.max(LOCK_MS, left()));
   renew();
   const t = setInterval(renew, RENEW_MS);
-  return () => {
-    clearInterval(t);
-    if (ratedGameInProgress() === id) localStorage.removeItem(LOCK);
-    chan?.postMessage('unlock'); notify();
-  };
+  return () => { clearInterval(t); const ms = left(); if (ms > 0) hold(ms); else releaseGameLock(id); };
+}
+/** Ends the lock of a game that is over. */
+export function releaseGameLock(id: string): void {
+  if (onlineGameInProgress() !== id) return;
+  localStorage.removeItem(LOCK); chan?.postMessage('unlock'); notify();
 }
 
 export class EnginesLocked extends Error {}
-/** Throws if a rated game is being played in this browser. Every engine the site runs for a person calls this first. */
+/** Throws if an online game is being played in this browser. Every engine the site runs for a person calls this first. */
 export function assertEnginesAllowed(): void {
-  if (ratedGameInProgress()) throw new EnginesLocked('The site’s engines are off while you play a rated game. They come back when it ends.');
+  if (onlineGameInProgress()) throw new EnginesLocked('The site’s engines are off while you play an online game. They come back when it ends.');
 }
-/** Records that one of the site's engines searched just now (reported with your moves in a rated game). */
+/** Records that one of the site's engines searched just now (reported with your moves in an online game). */
 export function noteEngineUse(): void { try { localStorage.setItem(USED, String(Date.now())); } catch { /* private mode */ } }
 
-/** React: the rated game in progress in this browser, re-read when it changes in any tab. */
-export function useRatedLock(): string | null {
-  return useSyncExternalStore(l => { listeners.add(l); const t = setInterval(l, 5000); return () => { listeners.delete(l); clearInterval(t); }; }, ratedGameInProgress);
+/** React: the online game in progress in this browser, re-read when it changes in any tab. */
+export function useGameLock(): string | null {
+  return useSyncExternalStore(l => { listeners.add(l); const t = setInterval(l, 5000); return () => { listeners.delete(l); clearInterval(t); }; }, onlineGameInProgress);
 }
 
 /** Elements the board itself draws; anything else appearing inside it was put there by something other than this site. */

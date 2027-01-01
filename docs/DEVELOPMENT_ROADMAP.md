@@ -25,7 +25,7 @@ Server-side training backends, GPU workers, server-side self-play, release signi
 
 ## Status
 
-- **M0 to M9 done; M10 started with the desktop worker only**, tested locally (interface in Chromium only). Not yet deployed to Cloudflare.
+- **M0 to M9 and M11 to M13 done; of M10 only the desktop worker.** Tested locally (interface in Chromium only). Not yet deployed to Cloudflare. What came after M13 is at the end of this page.
 - M2 note: the crash-recovery browser test raises a simulated error on the engine worker; timeout and stop use the real engine.
 - M3 note: job logic lives in `src/api/coordinator.ts` and `src/shared/validate.ts` (the planned `jobs.ts` was not needed). A command-line worker was added so the loop runs with a real engine before the browser contributor exists.
 
@@ -35,15 +35,15 @@ Server-side training backends, GPU workers, server-side self-play, release signi
 
 - M9 note: Leela via zerofish, network supplied by the operator. Exit test met in headless Chromium (`tests/e2e-lc0.mjs`) except production isolation, which needs a real deployment.
 
-## Milestone 12 (in progress): two-stage tests, breakthroughs, credit
+## Milestone 12 (done): two-stage tests, breakthroughs, credit
 
 Built and tested locally, not deployed: `confirm` and `author` on match experiments; automatic confirmation at a larger budget when the sequential test accepts H1 (`src/api/breakthroughs.ts`, called once per decision from `stopIfDecided`); breakthroughs and per-worker credit (migration 0008); `GET /breakthroughs`, `GET /contributors`, `POST /workers/credit`; optional public credit name for browser and desktop workers; Contribute page sections. Tests: `tests/breakthroughs.test.ts`, `tests/e2e-breakthroughs.mjs`.
 
-Milestone 12c, fork → strict test → upstream → rewards (migration 0009, `src/api/proposals.ts`, `src/api/rewards.ts`, `src/cli/patch-build.ts`): the main line is an official commit people fork and download; a fork owner's first change waits for a reviewer, later ones are tested at once; desktop workers with `--community-patches` build both commits in a bubblewrap sandbox and play the strict two-stage test (`PATCH_POLICY`); a passed change is linked to its upstream pull request and checked until merged or closed; merged changes move the main line and earn points; points buy cosmetic looks (Rewards page). Tests: `tests/proposals.test.ts`, `tests/patch-build.test.ts`, `tests/e2e-proposals.mjs` (toy UCI engine and a stand-in GitHub API; no real Stockfish built here).
+Milestone 12c, fork → strict test → upstream → rewards (migration 0009, `src/api/proposals.ts`, `src/api/rewards.ts`, `src/cli/patch-build.ts`): the main line is an official commit people fork and download; a fork owner's first change waits for a reviewer, later ones are tested at once; desktop workers with `--community-patches` build both commits in a bubblewrap sandbox and play the strict two-stage test (`PATCH_POLICY`); a passed change is linked to its upstream pull request and checked until merged or closed; merged changes move the main line and earn points; points buy looks and features (Shop). Tests: `tests/proposals.test.ts`, `tests/patch-build.test.ts`, `tests/e2e-proposals.mjs` (toy UCI engine and a stand-in GitHub API; no real Stockfish built here).
 
-**Not built:** accounts (reward keys are bearer secrets with no recovery), any money or material reward, sandboxes other than bubblewrap on Linux (macOS and Windows workers cannot test patches), several workers agreeing on a build's hash before its games count, non-regression tests for simplifications, pull requests opened by the site itself, GitLab/Codeberg upstream checks (GitHub only; other hosts need a reviewer's manual accept), a third stage.
+**Not built:** accounts (reward keys are bearer secrets with no recovery), paying contributors in money or goods, sandboxes other than bubblewrap on Linux (macOS and Windows workers cannot test patches), several workers agreeing on a build's hash before its games count, non-regression tests for simplifications, pull requests opened by the site itself, GitLab/Codeberg upstream checks (GitHub only; other hosts need a reviewer's manual accept), a third stage.
 
-## Milestone 11 (in progress): matches, SPRT, local training pipeline
+## Milestone 11 (done): matches, SPRT, local training pipeline
 
 Built and tested, not yet deployed:
 - Server: multi-slot desktop workers and per-experiment threads and hash; SPRT for match experiments (`src/shared/sprt.ts`); optional `randomPlies` so that every pair of a match starts from its own seeded position (`extendOpening` in `src/shared/openings.ts`), with no database change and an unchanged config hash when absent.
@@ -71,10 +71,10 @@ Disagreement lab: compare two builds on real positions with every score componen
 
 - M6 note: restricted searches (`searchmoves`) need both engines' first moves, so they are created queued and released when both main searches finish and the moves differ. Weights are starting values chosen by hand.
 
-Milestone 13: Play, stricter patch test, owner guide.
+## Milestone 13 (done): Play, stricter patch test, owner guide
+
 - **Play page.**
   - Against the computer, computer vs computer, and online, in ten modes (`src/shared/variants.ts`, `src/shared/variant-bot.ts`, `src/api/play.ts`, migration 0010, `src/web/play.tsx`).
-  - Cinematic intros drawn on canvas (removed later at the owner's request).
 - **Patch test and floods.**
   - Stricter patch test: α 0.025 per stage, and a per-worker game share.
   - Flood controls: per-owner cap, duplicate refusal and a pause switch.
@@ -82,9 +82,20 @@ Milestone 13: Play, stricter patch test, owner guide.
 - **Cosmetics.** Vendored lichess piece sets and luxury and 3D cosmetics.
 - **Owner guide.** `docs/OWNER_GUIDE.md`.
 
+## After milestone 13 (built)
+
+- Ratings for players (Glicko-2), matchmaking by rating and stakes: [RATINGS.md](RATINGS.md).
+- Fair-play scoring measured on real games, reports and a review queue: [FAIR_PLAY.md](FAIR_PLAY.md).
+- Game review, the mistake trainer and the coach.
+- Ranks, titles, features, piece finishes and character boards; optional payments through Stripe.
+- pawnocchio for browsers, with and without threads, and visitors' own WebAssembly engines.
+- Puzzles ([PUZZLES.md](PUZZLES.md)) and an opponent that plays like a person of a chosen rating ([HUMAN_MODEL.md](HUMAN_MODEL.md)).
+- A larger student engine, leagues and the one-command training cycle: [TRAINING.md](TRAINING.md).
+- A folder for Cloudflare's drag-and-drop uploader: [CLOUDFLARE_UPLOAD.md](CLOUDFLARE_UPLOAD.md).
+
 Still open:
 - Online games poll every 1.5 s; there are no WebSockets or Durable Objects.
-- There are no ratings or matchmaking.
 - The Variant bot is weak.
 - Leela plays standard chess only.
+- Nothing has run on real Cloudflare, or taken a real payment.
 

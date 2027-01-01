@@ -67,11 +67,11 @@ try {
   await page.getByText(/White win, draw, loss estimate/).first().waitFor();
   assert.equal(await page.locator('section.pv').count(), 3);
   await page.screenshot({ path: 'tests/shots/24-lc0-analysis.png', fullPage: true });
-  await page.getByLabel('Only consider this move').fill('f8c5');
+  await page.getByLabel('Only this move').fill('f8c5');
   await go.click();
   await page.getByText('(search restricted to this move)').waitFor({ timeout: 60_000 });
   assert.match(await page.locator('.best').textContent(), /Bc5/);
-  await page.getByLabel('Only consider this move').fill('');
+  await page.getByLabel('Only this move').fill('');
   await page.getByLabel('Position (FEN)').fill(MATED);
   await go.click();
   await page.getByText('There is no legal move here').waitFor({ timeout: 60_000 });

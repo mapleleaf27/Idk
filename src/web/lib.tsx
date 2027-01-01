@@ -62,6 +62,23 @@ export function CreateForm({ path, body, submit, onDone, children }: { path: str
 export const Field = ({ label, hint, wide, children }: { label: string; hint?: string; wide?: boolean; children: ReactNode }) =>
   <label className={wide ? 'field wide' : 'field'}><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 
+/** For a row of tabs that can be wider than the screen: keeps the chosen one in view, also when the width changes. */
+export function useChosenInView<T extends HTMLElement>(chosen: string) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const show = () => {
+      const on = box.querySelector('[aria-current], [aria-pressed=true]')?.getBoundingClientRect(), all = box.getBoundingClientRect();
+      if (on) box.scrollLeft += on.left - all.left - (all.width - on.width) / 2;
+    };
+    const watch = new ResizeObserver(show);
+    watch.observe(box); show();
+    return () => watch.disconnect();
+  }, [chosen]);
+  return ref;
+}
+
 export const when = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 export const Status = ({ value }: { value: string }) => <span className={`status s-${value}`}>{value}</span>;
 

@@ -5,7 +5,7 @@ import { CLASSES, CLASS_INFO, evalText, reviewGame, type MoveClass, type Positio
 import { replay } from '../shared/uci.ts';
 import { legalMoves } from '../shared/variants.ts';
 import { winPercent } from '../shared/fairplay.ts';
-import { EnginesLocked, useRatedLock } from './fairplay.ts';
+import { EnginesLocked, useGameLock } from './fairplay.ts';
 import { useComputerGames, type ComputerGame } from './play/computer-games.ts';
 import { api } from './lib.tsx';
 import { PlayBoard } from './play/board.tsx';
@@ -47,7 +47,7 @@ function EvalGraph({ graph, moves, at, onPick }: { graph: number[]; moves: Revie
       <polygon points={`0,${H} ${pts} ${W},${H}`} className="evalgraph-white" />
       <line x1={0} x2={W} y1={H / 2} y2={H / 2} className="evalgraph-mid" />
       {moves.map((m, i) => ['blunder', 'mistake', 'miss', 'brilliant', 'great'].includes(m.cls) &&
-        <circle key={i} cx={((i + 1) / n) * W} cy={y(graph[i + 1]!)} r={4} className={`mc-${m.cls}`} />)}
+        <path key={i} d={`M${((i + 1) / n) * W} ${y(graph[i + 1]!)}h0`} className={`evalgraph-dot mc-${m.cls}`} />)}
       <line x1={(at / n) * W} x2={(at / n) * W} y1={0} y2={H} className="evalgraph-at" />
     </svg>
   );
@@ -150,7 +150,7 @@ export function GameReview({ id }: { id: string }) {
   }, [id]);
   return (
     <>
-      <header className="page"><h1>Game review</h1>{game && !pasting && <p><button type="button" className="link" onClick={() => setPasting(true)}>Review another game (paste PGN)</button></p>}</header>
+      <header className="page"><h1>Game review</h1>{game && <p><button type="button" className="link" onClick={() => setPasting(p => !p)}>{pasting ? `Back to ${game.white} against ${game.black}` : 'Review another game (paste PGN)'}</button></p>}</header>
       {pasting ? <><YourGames onGame={pasted} /><PasteGame onGame={pasted} /></> : error ? <p className="notice bad" role="alert">{error}</p> : !game ? <p className="muted">Loading the game…</p> : <Reviewer key={`${game.id}:${contentKey(game)}:${game.you}`} game={game} />}
     </>
   );
@@ -218,7 +218,7 @@ function ReviewSettingsForm({ settings, onChange, deep, disabled }: { settings: 
           <small className="muted">{facts.student ? 'The student engine gives one line.' : 'Two or more are needed to find “great” moves.'}</small></label>
       </div>
       <p className="muted small">Review always searches at full strength: a weakened engine would misjudge the moves it is judging, so strength here means how long it searches. More nodes, depth or time give a better review and take longer.
-        {deep ? ' Deep review is yours: the higher limits are open.' : ' Deep review, a perk in the Rewards shop, raises the limits (up to 8 threads, 512 MB hash, 20 million nodes, depth 40, 20 s, 5 lines).'}
+        {deep ? ' Deep review is yours: the higher limits are open.' : <> Deep review, a feature in the <a href="#/rewards?kind=feature">shop</a>, raises the limits (up to 8 threads, 512 MB hash, 20 million nodes, depth 40, 20 s, 5 lines).</>}
         {' '}<button type="button" className="link" disabled={disabled} onClick={() => onChange({ ...REVIEW_DEFAULTS })}>Reset to defaults</button></p>
     </details>
   );
@@ -228,7 +228,7 @@ interface SavedReview { review: Review; deep: boolean; engine: string; budget: s
 
 function Reviewer({ game }: { game: GameForReview }) {
   const owned = useOwned();
-  const locked = useRatedLock();
+  const locked = useGameLock();
   const deepOwned = owned.includes('feature-deep-review');
   const [settings, setSettingsState] = useState<ReviewSettings>(() => ({ ...REVIEW_DEFAULTS, ...savedSettings() }) as ReviewSettings);
   const setSettings = (s: ReviewSettings) => { setSettingsState(s); saveSettings(s); };
@@ -299,7 +299,7 @@ function Reviewer({ game }: { game: GameForReview }) {
         <p>The engine analyses every position on this device and then classifies each move: brilliant, great, best, excellent, good, book, inaccuracy, mistake, miss or blunder, with a short explanation.</p>
         <ReviewSettingsForm settings={settings} onChange={setSettings} deep={deepOwned} disabled={!!progress} />
         {progress ? <><progress value={progress.done} max={progress.of} /> <span className="muted">{progress.done} of {progress.of} positions · {progress.engine} · {progress.budget}</span>
-          <button onClick={() => { userStop.current = true; abort.current?.abort(); }}>Stop</button></>
+          <p><button onClick={() => { userStop.current = true; abort.current?.abort(); }}>Stop</button></p></>
           : <button className="primary" onClick={run}>Start review</button>}
       </>}
       {error && <p className="notice bad" role="alert">{error}</p>}
@@ -318,7 +318,7 @@ function Reviewer({ game }: { game: GameForReview }) {
         <p className="muted small">Reviewed by {saved!.engine}{saved!.budget ? ` · ${saved!.budget}` : ''} ·{' '}
           <button type="button" className="link" onClick={() => { setSaved(null); try { sessionStorage.removeItem(cacheKey); } catch { /* storage off */ } }}>Review again with other settings</button></p>
         {review.opening && <p>Opening: <b>{review.opening}</b>{review.bookPlies ? ` (book for ${review.bookPlies} ${review.bookPlies === 1 ? "half-move" : "half-moves"})` : ''}</p>}
-        <table className="review-counts">
+        <table className="review-counts" role="table">
           <thead><tr><th></th><th>{game.white}</th><th>{game.black}</th></tr></thead>
           <tbody>
             <tr><th>Accuracy</th><td className="acc">{review.white.accuracy ?? '–'}</td><td className="acc">{review.black.accuracy ?? '–'}</td></tr>
@@ -345,7 +345,7 @@ function Reviewer({ game }: { game: GameForReview }) {
             {m ? <>
               <h3><Badge cls={m.cls} /> {Math.floor(m.ply / 2) + 1}{m.color === 'white' ? '.' : '…'} {m.san} <span className={`mc-word mc-text-${m.cls}`}>{CLASS_INFO[m.cls].label}</span></h3>
               <ul>{m.explain.map((t, i) => <li key={i}>{t}</li>)}</ul>
-              <p className="muted">Evaluation after the move: {evalText(m.evalAfter.cp, m.evalAfter.mate)}{m.bestSan && m.cls !== 'best' && m.cls !== 'brilliant' && m.cls !== 'great' && m.cls !== 'book' && m.cls !== 'forced' ? ` · best was ${m.bestSan}` : ''}</p>
+              {!m.san.endsWith('#') && <p className="muted">Evaluation after the move: {evalText(m.evalAfter.cp, m.evalAfter.mate)}{m.bestSan && m.cls !== 'best' && m.cls !== 'brilliant' && m.cls !== 'great' && m.cls !== 'book' && m.cls !== 'forced' ? ` · best was ${m.bestSan}` : ''}</p>}
             </> : <p className="muted">The starting position. Use the arrows (or the arrow keys) to step through the moves.</p>}
           </div>
           <ol className="review-moves">
@@ -368,7 +368,7 @@ export function MistakeTrainer() {
   const [i, setI] = useState(0);
   const [answer, setAnswer] = useState<{ ok: boolean; san: string } | null>(null);
   const [score, setScore] = useState({ right: 0, tried: 0 });
-  if (!items.length) return <p className="muted">No positions yet. Review your games (Play → finished game → Review); your mistakes, blunders and misses are collected here.</p>;
+  if (!items.length) return <p className="muted">No positions yet. <a href="#/review">Review a game</a> and say which side you played: your mistakes, blunders and misses are collected here.</p>;
   const it = items[i % items.length]!;
   const side = it.fen.split(' ')[1] === 'w' ? 'white' : 'black';
   const legal = answer ? [] : legalMoves('standard', it.fen);
@@ -381,11 +381,11 @@ export function MistakeTrainer() {
   const drop = () => { const left = items.filter(x => x.key !== it.key); setItems(left); localStorage.setItem(MISTAKES, JSON.stringify(left)); setAnswer(null); };
   return (
     <div className="trainer">
-      <p>{items.length} position{items.length === 1 ? '' : 's'} · this session {score.right} of {score.tried}. You played {side === 'white' ? 'White' : 'Black'} and chose <b>{it.played}</b> ({it.cls}). Find a better move.</p>
+      <p>{items.length} position{items.length === 1 ? '' : 's'}{score.tried > 0 && ` · ${score.right} of ${score.tried} found so far`}. You played {side === 'white' ? 'White' : 'Black'} and chose <b>{it.played}</b> ({it.cls}). Find a better move.</p>
       <div className="trainer-board"><PlayBoard fen={it.fen} orientation={side} legal={legal} onMove={pick} label="Trainer board" /></div>
       {answer && <p className={`notice ${answer.ok ? '' : 'bad'}`} role="status">{answer.ok ? `Yes: ${answer.san} is the engine’s move.` : `${answer.san ? `${answer.san} is not it. ` : ''}The engine’s move was ${it.bestSan ?? it.best}.`}</p>}
       <div className="actions">{answer ? <button className="primary" onClick={next}>Next position</button> : <button onClick={() => pick('')}>Show the answer</button>}
-        {answer?.ok && <button onClick={drop}>Mastered: remove it</button>}</div>
+        {answer?.ok && <button onClick={drop}>I know this one: remove it</button>}</div>
     </div>
   );
 }

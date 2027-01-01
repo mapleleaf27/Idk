@@ -8,6 +8,7 @@ import { useCosmetics } from './cosmetics.ts';
 import { ExperimentTable, type Experiment } from './experiments.tsx';
 import { Icon } from './icons.tsx';
 import { api, Board, Loaded, useLoad } from './lib.tsx';
+import { BUILT_IN_ENGINES } from './listing.ts';
 import { MyGames } from './play.tsx';
 import { DailyCard } from './puzzles.tsx';
 import { PlayBoard } from './play/board.tsx';
@@ -63,15 +64,15 @@ export function Home() {
       </ul>
       <OpenGames />
       <section aria-label="Boards">
-        <div className="section-head"><h2>Boards with a character</h2><a href="#/rewards">See all {CHARACTER_BOARDS.length} in the shop</a></div>
-        <ul className="board-strip">{daily(CHARACTER_BOARDS, 4).map(c => <li key={c.id}><a href="#/rewards"><Board fen={EMPTY} looks={{ ...DEFAULT_EQUIPPED, board: `board-char-${c.id}` }} label={c.name} /><b>{c.name}</b></a></li>)}</ul>
+        <div className="section-head"><h2>Boards with a character</h2><a href="#/rewards?kind=board&cat=Characters">See all {CHARACTER_BOARDS.length}</a></div>
+        <ul className="board-strip">{daily(CHARACTER_BOARDS, 4).map(c => <li key={c.id}><a href="#/rewards?kind=board&cat=Characters"><Board fen={EMPTY} looks={{ ...DEFAULT_EQUIPPED, board: `board-char-${c.id}` }} label={c.name} /><b>{c.name}</b></a></li>)}</ul>
       </section>
       <section aria-label="Research" className="research">
         <div className="section-head"><h2>Engine research</h2><a href="#/contribute">Lend your computer</a></div>
         <p className="muted">The other half of this site tests chess engines. Volunteers’ computers play the matches, the server checks every move, and the results are open to read.</p>
         <Loaded q={q}>{d => (
           <>
-            <dl className="counts">{([['Engines registered', d.engines], ['Match games stored', d.games], ['Positions analysed', d.positionsAnalysed], ['Computers helping now', d.activeWorkers]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v.toLocaleString('en')}</dd></div>)}</dl>
+            <dl className="counts">{([['Engines', d.engines + BUILT_IN_ENGINES.length], ['Match games stored', d.games], ['Positions analysed', d.positionsAnalysed], ['Computers helping now', d.activeWorkers]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v.toLocaleString('en')}</dd></div>)}</dl>
             <h3>Recent experiments</h3>
             {d.recentExperiments.length ? <ExperimentTable items={d.recentExperiments} /> : <p className="empty">None yet. The first one starts on the <a href="#/experiments">Experiments</a> page.</p>}
           </>

@@ -1,7 +1,7 @@
 // Settings: how the site looks and sounds in this browser, what it keeps here, and the owner's part.
 import { useComputerGames } from './play/computer-games.ts';
 import { usePuzzleRecord } from './puzzle-store.ts';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { rewardKey, useCosmetics } from './cosmetics.ts';
 import { FairPlayReview } from './fairplay-admin.tsx';
 import type { SiteInfo } from './help.tsx';
@@ -23,13 +23,13 @@ function Preferences() {
       <h2>Colours</h2>
       <div className="theme-picker" role="radiogroup" aria-label="Colours">{THEMES.map(([id, name, note]) => <label key={id} className={p.theme === id ? 'on' : ''}>
         <input type="radio" name="theme" checked={p.theme === id} onChange={() => setPrefs({ theme: id })} /><span className={`swatch ${id}`} aria-hidden="true"><i /><i /><i /></span><b>{name}</b><small>{note}</small></label>)}</div>
-      <p className="muted">Boards and pieces are chosen in the <a href="#/rewards/items">shop</a>.</p>
+      <p className="muted">Boards and pieces are chosen under <a href="#/rewards/items">My items</a>.</p>
       <h2>Playing</h2>
       <div className="switches">
         <label className="switch"><span><b>Move sounds</b><small>A knock for a move, two for a capture, a note for check</small></span><input type="checkbox" role="switch" checked={p.sound} onChange={e => { setPrefs({ sound: e.target.checked }); if (e.target.checked) playSound('move'); }} /></label>
-        {p.sound && <label className="switch"><span><b>Volume</b></span><input type="range" min={0} max={1} step={0.05} value={p.volume} aria-valuetext={`${Math.round(p.volume * 100)}%`} onChange={e => setPrefs({ volume: Number(e.target.value) })} onPointerUp={() => playSound('capture')} onKeyUp={() => playSound('capture')} /></label>}
+        {p.sound && <label className="switch"><span><b>Volume</b></span><input type="range" min={0} max={1} step={0.05} value={p.volume} style={{ '--at': `${p.volume * 100}%` } as CSSProperties} aria-valuetext={`${Math.round(p.volume * 100)}%`} onChange={e => setPrefs({ volume: Number(e.target.value) })} onPointerUp={() => playSound('capture')} onKeyUp={() => playSound('capture')} /></label>}
         <label className="switch"><span><b>Confirm each online move</b><small>Shows the move on the board and waits for you to press “Play it”. Your clock keeps running.</small></span><input type="checkbox" role="switch" checked={p.confirmMoves} onChange={e => setPrefs({ confirmMoves: e.target.checked })} /></label>
-        <label className="switch"><span><b>Evaluation bar</b><small>Beside the board, in games against the computer only</small></span><input type="checkbox" role="switch" checked={bar} onChange={e => { localStorage.setItem('ucrn-evalbar', e.target.checked ? 'on' : 'off'); setBar(e.target.checked); }} /></label>
+        <label className="switch"><span><b>Evaluation bar</b><small>Beside the board, in games against the computer and between engines. Never in online games.</small></span><input type="checkbox" role="switch" checked={bar} onChange={e => { localStorage.setItem('ucrn-evalbar', e.target.checked ? 'on' : 'off'); setBar(e.target.checked); }} /></label>
         <label className="switch"><span><b>Less movement</b><small>Turns off transitions and animated looks. Your device’s own setting for this is followed too.</small></span><input type="checkbox" role="switch" checked={p.calm} onChange={e => setPrefs({ calm: e.target.checked })} /></label>
       </div>
     </section>
@@ -58,7 +58,7 @@ function Stored() {
         <dt>Reward key</dt><dd>{key ? <>One key. <a href="#/rewards/key">Copy it somewhere safe</a>: nobody can recover it.</> : <>None. <a href="#/rewards/key">Make one</a> to keep a rating and points.</>}</dd>
         <dt>Online games</dt><dd>{seats ? `The seat keys of ${seats} game${seats === 1 ? '' : 's'}, which prove that you are the player` : 'None'}</dd>
         <dt>Computer games</dt><dd>{games.length ? `${games.length} game${games.length === 1 ? '' : 's'}, to carry on or review` : 'None'}</dd>
-        <dt>Puzzles</dt><dd>{puzzles.tried ? `Your puzzle rating and the results of ${puzzles.tried.toLocaleString('en')} puzzles` : 'None'}</dd>
+        <dt>Puzzles</dt><dd>{puzzles.tried ? `Your puzzle rating and the results of ${puzzles.tried.toLocaleString('en')} puzzle${puzzles.tried === 1 ? '' : 's'}` : 'None'}</dd>
         <dt>Your engines</dt><dd>{engines.length ? engines.map(e => `${e.name} (${(e.sizeBytes / 1e6).toFixed(1)} MB)`).join(', ') : 'None'}</dd>
         <dt>Other</dt><dd>The settings above, the name you play under, your board and pieces, review settings, and mistakes saved for practice</dd>
       </dl>
@@ -80,7 +80,7 @@ function Administrator({ session, refresh }: { session: Session; refresh: () => 
     <>
       <h2>Administrator</h2>
       {!session.configured ? <p className="notice">Sign-in is off. Set the ADMIN_SECRET and SESSION_KEY secrets on the Worker, each at least 24 characters. The README shows how.</p>
-        : session.admin ? <><p>You are signed in for up to 8 hours.</p><button onClick={async () => { try { await api('/admin/session', { method: 'DELETE' }); refresh(); } catch (x) { setError((x as Error).message); } }}>Sign out</button></>
+        : session.admin ? <><p>You are signed in for up to 8 hours.</p><p><button onClick={async () => { try { await api('/admin/session', { method: 'DELETE' }); refresh(); } catch (x) { setError((x as Error).message); } }}>Sign out</button></p></>
         : <><p className="muted">For the owner of this site.</p><form onSubmit={signIn} className="form narrow"><Field label="Administrator secret" wide><input type="password" autoComplete="current-password" required value={secret} onChange={e => setSecret(e.target.value)} /></Field><button className="primary">Sign in</button></form></>}
       {error && <p className="notice bad" role="alert">{error}</p>}
       {session.admin && health.data && (!health.data.source || !health.data.contact) && <div className="notice"><p><b>Before you open the site to the public:</b></p><ul className="terms">

@@ -127,11 +127,11 @@ try {
   assert.equal(await page.locator('.board.play button.last').count(), 2);
   await shot('9-analysis');
 
-  await page.getByLabel('Only consider this move').fill('f8c5');
+  await page.getByLabel('Only this move').fill('f8c5');
   await go.click();
   await page.getByText('(search restricted to this move)').waitFor({ timeout: 60_000 });
   assert.match(await page.locator('.best').innerText(), /Bc5/);
-  await page.getByLabel('Only consider this move').fill('');
+  await page.getByLabel('Only this move').fill('');
 
   await page.getByLabel('Limit value').fill('100000000');
   await go.click();

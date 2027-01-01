@@ -79,7 +79,7 @@ export function Help({ section }: { section?: string }) {
           <p>Your points belong to a reward key, a long random code kept in this browser. <b>Copy it somewhere safe.</b> Nobody can recover a lost key, including the site’s owner, and anyone who has yours can spend your points.</p>
 
           <H id="fair-play" />
-          <p>In an online game, use only your own head. While you play one, this site’s engines are switched off in every tab of your browser. The server times every move itself.</p>
+          <p>In an online game, use only your own head. While you play one, this site’s engines are switched off in every tab of your browser. In a game with a clock, leaving the page does not bring them back early. The server times every move itself.</p>
           <p>After a rated game an engine goes over the moves. The site compares how often you found its first choice, and what your mistakes cost, with what people of your rating do in positions as hard as yours. A good game is not a problem. A history far beyond your rating, or one game that is extremely so, puts the account in front of a person, who decides. Your page also reports whether it lost focus during a move and whether something other than you moved the pieces.</p>
           <p>None of this closes an account by itself. It decides which games a person looks at, and that person decides. If an account is closed for cheating, its opponents get back the rating they lost to it. You can ask for an opponent to be looked at when a game is over.</p>
 
@@ -107,7 +107,7 @@ export function Help({ section }: { section?: string }) {
             <dt>Reward keys</dt><dd>The server keeps a scrambled form of the key with your points, items and ratings. It does not know who you are.</dd>
             <dt>Contributing</dt><dd>The server keeps a random worker number, your browser family, the results and their timing, and a name only if you type one.</dd>
             <dt>Payments</dt><dd>If this site sells items for money, Stripe handles the payment on its own page. This site never sees your card.</dd>
-            <dt>Hosting</dt><dd>The site runs on Cloudflare, which sees your IP address, as any web host does. The site uses the address in memory to limit repeated requests and does not save it.</dd>
+            <dt>Hosting</dt><dd>The site runs on Cloudflare, which sees your IP address, as any web host does. The site uses the address in memory to limit repeated requests. It does not save the address itself: for rated games it saves only the scrambled form described above.</dd>
           </dl>
           <p>What is kept in this browser, and how to remove it, is under <a href="#/settings">Settings</a>.{info?.contact && <> Questions about your data: {info.contact.startsWith('https:') ? <Out href={info.contact}>contact the owner</Out> : <a href={`mailto:${info.contact}`}>{info.contact}</a>}.</>}</p>
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { KINDS } from '../shared/labels.ts';
+import { KINDS, limitWords } from '../shared/labels.ts';
 import { Results, type ResultPage } from './results.tsx';
 import { Match, type GamesPage } from './match.tsx';
 import { Lab } from './lab.tsx';
@@ -64,9 +64,9 @@ function ExperimentForm() {
         </Loaded>
       </fieldset>}
       <Field label="Search limit per move or position"><select {...bind('limitType')}><option value="nodes">Nodes</option><option value="depth">Depth</option><option value="movetime">Milliseconds</option></select></Field>
+      {!pair && <Field label="Limit value"><input type="number" min={1} required {...bind('limitValue')} /></Field>}
       <Field label="Threads per search" hint="Above 1 only desktop workers whose owner allowed it will take the jobs, and the search is no longer repeatable."><select {...bind('threads')}>{[1, 2, 4, 8].map(n => <option key={n}>{n}</option>)}</select></Field>
       <Field label="Hash memory (MB)" hint="Above 16 only desktop workers whose owner allowed it will take the jobs."><select {...bind('hashMb')}>{[16, 64, 128, 256, 512, 1024].map(n => <option key={n}>{n}</option>)}</select></Field>
-      {!pair && <Field label="Limit value"><input type="number" min={1} required {...bind('limitValue')} /></Field>}
       {f.kind === 'analysis'
         ? <>
           <Field label="Positions" wide hint="One FEN per line, up to 100. Illegal positions are rejected."><textarea rows={4} className="mono" spellCheck={false} {...bind('positions')} /></Field>
@@ -145,6 +145,7 @@ export function ExperimentDetail({ id, admin }: { id: string; admin: boolean }) 
       const total = Object.values(jobs).reduce((n, v) => n + v, 0);
       return (
         <>
+          <p><a href="#/experiments">← Experiments</a></p>
           <header className="page"><h1>{x.name}</h1><Status value={x.status} /></header>
           {x.researchQuestion && <p className="question">{x.researchQuestion}</p>}
           {x.description && <p>{x.description}</p>}
@@ -169,12 +170,12 @@ export function ExperimentDetail({ id, admin }: { id: string; admin: boolean }) 
           {x.status !== 'draft' && x.kind === 'analysis' && x.config.compare && <><Lab id={id} status={x.status} />{admin && x.status === 'completed' && <SaveAsDataset experimentId={id} />}</>}
           {x.status !== 'draft' && x.kind === 'analysis' && !x.config.compare && <Results q={results} offset={offset} setOffset={setOffset} admin={admin} />}
           {x.status !== 'draft' && x.kind === 'match' && x.engines.length === 2 && <Match q={games} name={x.name} finished={x.status === 'completed'}
-            engines={x.engines.map(e => `${e.engine} ${e.version}, ${e.label}, ${e.limit.value} ${e.limit.type}`) as [string, string]} />}
+            engines={x.engines.map(e => `${e.engine} ${e.version}, ${e.label}, ${limitWords(e.limit)}`) as [string, string]} />}
 
           <h2>Reproducibility record</h2>
           <dl className="facts">
             <dt>Type</dt><dd>{KINDS[x.kind]}</dd><dt>Created</dt><dd>{when(x.createdAt)}</dd>
-            <dt>Configuration hash</dt><dd><code>{x.configHash}</code></dd><dt>Random seed</dt><dd>{x.seed ?? 'None'}</dd>
+            <dt>Configuration hash</dt><dd><code>{x.configHash}</code></dd><dt>Random seed</dt><dd>{x.seed ?? (x.kind === 'match' ? '0 (none was given)' : 'None')}</dd>
             <dt>Per search</dt><dd>{x.config.resources?.threads ?? 1} thread{(x.config.resources?.threads ?? 1) === 1 ? '' : 's'}, {x.config.resources?.hashMb ?? 16} MB hash{(x.config.resources?.threads ?? 1) > 1 ? '. More than one thread is not repeatable, so replicas of these searches are never compared.' : ''}</dd>
             {x.kind === 'analysis' ? <><dt>Lines per position</dt><dd>{x.config.multipv ?? 1}</dd><dt>Independent runs</dt><dd>{x.config.replicas ?? 1}</dd></> : <><dt>Games</dt><dd>{x.config.games}{x.config.sprt && ` at most; stops early under a sequential test (H0: ${x.config.sprt.elo0} Elo, H1: ${x.config.sprt.elo1} Elo, alpha ${x.config.sprt.alpha}, beta ${x.config.sprt.beta})`}</dd><dt>Openings</dt><dd>{x.config.positions.length ? `${x.config.positions.length} given positions` : 'Built-in set'}, order fixed by the seed ({x.seed ?? 0}){x.config.randomPlies ? `, then ${x.config.randomPlies} random moves per pair` : ''}</dd></>}
             {x.config.confirm && <><dt>Two-stage test</dt><dd>If A wins, a confirmation match starts automatically with every limit ×{x.config.confirm.factor}{x.config.author ? `. Proposed by ${x.config.author}` : ''}</dd></>}
@@ -183,7 +184,7 @@ export function ExperimentDetail({ id, admin }: { id: string; admin: boolean }) 
           <h2>Engines</h2>
           {x.engines.length === 0 ? <p className="muted">None selected.</p> : <div className="scroll"><table>
             <thead><tr><th>Engine</th><th>Version</th><th>Build</th><th>Limit</th><th>Build status</th></tr></thead>
-            <tbody>{x.engines.map(e => <tr key={e.slot}><td>{e.engine}</td><td>{e.version}</td><td>{e.label}</td><td>{e.limit.value.toLocaleString()} {e.limit.type === 'movetime' ? 'ms' : e.limit.type}</td><td><Status value={e.buildStatus} /></td></tr>)}</tbody>
+            <tbody>{x.engines.map(e => <tr key={e.slot}><td>{e.engine}</td><td>{e.version}</td><td>{e.label}</td><td>{limitWords(e.limit)}</td><td><Status value={e.buildStatus} /></td></tr>)}</tbody>
           </table></div>}
           {x.config.positions.length > 0 && x.config.positions[shown] && <>
             <h2>Positions ({x.config.positions.length})</h2>

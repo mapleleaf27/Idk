@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { EngineIcon } from './engine-icon.tsx';
 import { MyEngines } from './play/my-engines-panel.tsx';
 import { availableOpponents, type OpponentSpec } from './play/opponents.ts';
-import { ENGINE_FILTERS, matchCards, type EngineFilter, type Where } from './listing.ts';
+import { BUILT_IN_ENGINES, ENGINE_FILTERS, matchCards, type EngineFilter, type Where } from './listing.ts';
 import type { SearchLimit } from '../engine/limits.ts';
 import { CATEGORIES, ENVIRONMENTS } from '../shared/labels.ts';
 import { matchPackage, type ReleasePackage } from '../shared/release.ts';
@@ -23,13 +23,14 @@ async function createRecord<T>(path: string, body: unknown) {
 }
 
 /** Registers a package that ships with this release, using its pinned hashes. */
-function ShippedEngines({ onDone }: { onDone: () => void }) {
+function ShippedEngines({ have, onDone }: { have: BuildItem[]; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const shipped = useLoad<{ items: (ReleasePackage & { available: boolean })[] }>('/release/engines');
+  const added = new Set(have.map(b => b.runtime && matchPackage(b.runtime.files)?.id));
   return (
     <>
-      {shipped.data?.items.filter(p => p.available).map(p => <button key={p.id} disabled={busy} onClick={async () => {
+      {shipped.data?.items.filter(p => p.available && !added.has(p.id)).map(p => <button key={p.id} disabled={busy} onClick={async () => {
         setBusy(true); setError('');
         try {
           const existing = (await api<{ items: Engine[] }>('/engines?limit=100')).items.find(e => e.name.toLowerCase() === p.engine.name.toLowerCase());
@@ -73,7 +74,7 @@ const BUILT_IN = {
   student: { name: 'UCRN Student', by: 'This site', licence: 'AGPL-3.0-or-later', category: 'Alpha-beta', summary: 'The engine this site trains. A small alpha-beta search over a small neural network.' },
   bot: { name: 'Variant bot', by: 'This site', licence: 'AGPL-3.0-or-later', category: 'Alpha-beta', summary: 'A small search that knows every game mode here, fog of war included.' },
 } as const;
-type BuiltInId = keyof typeof BUILT_IN;
+type BuiltInId = typeof BUILT_IN_ENGINES[number];
 
 const WHERE: Record<Where, string> = { plays: 'Plays in your browser', worker: 'Runs in the desktop worker', waiting: 'Waiting for approval', none: 'No build yet' };
 const ORDER: Where[] = ['plays', 'worker', 'waiting', 'none'];
@@ -89,7 +90,7 @@ function cardsOf(engines: Engine[], builds: BuildItem[], opponents: OpponentSpec
       where: opponent || approved.some(b => b.runtime) ? 'plays' : approved.length ? 'worker' : own.length ? 'waiting' : 'none',
       play: opponent?.id, analyse: approved.find(b => b.runtime)?.id };
   });
-  for (const [id, b] of Object.entries(BUILT_IN)) cards.push({ key: id, name: b.name, note: 'Built in', summary: b.summary, facts: [b.category, b.licence, b.by], where: 'plays', group: 'site', href: `#/engines/${id}`, play: id });
+  for (const id of BUILT_IN_ENGINES) { const b = BUILT_IN[id]; cards.push({ key: id, name: b.name, note: 'Built in', summary: b.summary, facts: [b.category, b.licence, b.by], where: 'plays', group: 'site', href: `#/engines/${id}`, play: id }); }
   // What a visitor can play comes first.
   cards.sort((a, b) => ORDER.indexOf(a.where) - ORDER.indexOf(b.where));
   for (const o of opponents) if (o.own) cards.push({ key: o.id, name: o.name, note: o.own.fileName, summary: 'Saved in this browser only. Nobody else can see or play it.', facts: [`${(o.own.sizeBytes / 1024 / 1024).toFixed(1)} MB`, o.own.threads ? 'Multi-threaded' : 'One thread', o.own.chess960 ? 'Chess960' : 'Ordinary chess'], where: 'plays', group: 'yours', play: o.id });
@@ -128,7 +129,7 @@ export function Engines({ admin }: { admin: boolean }) {
   return (
     <>
       <header className="page"><div><h1>Engines</h1><p className="muted">Play them, analyse with them, or see how they did against each other.</p></div>
-        {admin && <div className="actions"><ShippedEngines onDone={q.reload} /><button onClick={() => setAdding(!adding)}>{adding ? 'Close form' : 'Register engine'}</button></div>}</header>
+        {admin && <div className="actions">{builds.data && <ShippedEngines have={builds.data.items} onDone={() => { q.reload(); builds.reload(); }} />}<button onClick={() => setAdding(!adding)}>{adding ? 'Close form' : 'Register engine'}</button></div>}</header>
       {adding && (
         <CreateForm path="/engines" body={() => f} submit="Register engine" onDone={r => { location.hash = `#/engines/${r.id}`; }}>
           <Field label="Name"><input required maxLength={80} {...bind('name')} /></Field>
@@ -222,7 +223,7 @@ function BuildForm({ engineId, onDone }: { engineId: string; onDone: () => void 
       </Field>
       {hashing && <p className="wide muted" role="status">Calculating hashes…</p>}
       {fileError && <p className="wide notice bad" role="alert">{fileError}</p>}
-      {files.length > 0 && <ul className="wide hashes">{files.map(x => <li key={x.path}>{x.path} ({x.role}, {x.sizeBytes.toLocaleString()} bytes)<code>{x.sha256}</code></li>)}</ul>}
+      {files.length > 0 && <ul className="wide hashes">{files.map(x => <li key={x.path}>{x.path} ({x.role}, {x.sizeBytes.toLocaleString('en')} bytes)<code>{x.sha256}</code></li>)}</ul>}
     </CreateForm>
   );
 }
@@ -287,17 +288,17 @@ function RegisteredEngine({ id, admin }: { id: string; admin: boolean }) {
             <h3>{version}, {b.label} <Status value={b.status} /></h3>
             <p className="muted">{ENVIRONMENTS[b.environment]}. {b.platforms}.</p>
             {b.status === 'approved' && <p>Self-test: {String(b.capabilities.idName)}. Multiple lines {b.capabilities.multipv ? 'yes' : 'no'}, single-move search {b.capabilities.searchmoves ? 'yes' : 'no'}, win/draw/loss {b.capabilities.wdl ? 'yes' : 'no'}, repeat search {b.capabilities.repeatable === 'exact' ? 'identical' : 'differed'}.</p>}
-            {b.environment === 'native' && b.status === 'registered' && <p className="muted">A native build is approved by the command-line worker on a computer that has the engine: <code>UCRN_ADMIN_SECRET=… node dist/reference-worker.mjs --server {location.origin} --native FILE --approve-build {b.id}</code>. It checks the file against the hash above, runs the self-test and records the result.</p>}
-            {b.environment === 'native' && b.status === 'approved' && <p className="muted">Runs only in the command-line worker, from a file whose SHA-256 is exactly the one above, which the person running it chose and got from the engine's own source.</p>}
+            {b.environment === 'native' && b.status === 'registered' && <p className="muted">A native build is approved by the command-line worker on a computer that has the engine: <code>UCRN_ADMIN_SECRET=… node dist/reference-worker.mjs --server {location.origin} --native FILE --approve-build {b.id}</code>. It checks the file against the hash under “Files and hashes”, runs the self-test and records the result.</p>}
+            {b.environment === 'native' && b.status === 'approved' && <p className="muted">Runs only in the command-line worker, from a file whose SHA-256 is exactly the one under “Files and hashes”, which the person running it chose and got from the engine's own source.</p>}
             {b.status === 'registered' && b.environment !== 'native' && builds.data && !builds.data.items.find(x => x.id === b.id)?.runtime && <p className="muted">These files do not match anything shipped with this release, so this build cannot run here.</p>}
             <p>Source of files: {b.provenance}</p>
             {b.requirements && <p>Requirements: {b.requirements}</p>}
-            <details><summary>Files and hashes ({b.files.length})</summary><ul className="hashes">{b.files.map(f => <li key={f.path}>{f.path} ({f.role}, {f.sizeBytes.toLocaleString()} bytes)<code>{f.sha256}</code></li>)}</ul></details>
-            {admin && b.status === 'registered' && builds.data?.items.filter(x => x.id === b.id && x.runtime).map(x => <Approve key={x.id} build={x} onDone={refresh} />)}{' '}
-            {admin && b.status !== 'revoked' && <button onClick={async () => {
+            <details><summary>Files and hashes ({b.files.length})</summary><ul className="hashes">{b.files.map(f => <li key={f.path}>{f.path} ({f.role}, {f.sizeBytes.toLocaleString('en')} bytes)<code>{f.sha256}</code></li>)}</ul></details>
+            {admin && b.status !== 'revoked' && <div className="actions">{b.status === 'registered' && builds.data?.items.filter(x => x.id === b.id && x.runtime).map(x => <Approve key={x.id} build={x} onDone={refresh} />)}
+            <button onClick={async () => {
               if (!confirm(`Revoke build “${version}, ${b.label}”? It cannot be selected in new experiments, and this cannot be undone.`)) return;
               try { setError(''); await api(`/builds/${b.id}/revoke`, { method: 'POST' }); refresh(); } catch (x) { setError((x as Error).message); }
-            }}>Revoke build</button>}
+            }}>Revoke build</button></div>}
           </section>
         ))}
       </>

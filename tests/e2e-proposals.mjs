@@ -173,8 +173,7 @@ try {
   const text = await pts.textContent();
   const balance = Number(/([\d,]+) points/.exec(text)[1].replaceAll(',', ''));
   await visitor.getByRole('link', { name: 'Earn points', exact: true }).click();
-  const sums = await visitor.getByText(/from changes/).textContent();
-  const fromResults = Number(/(\d+) from results/.exec(sums)[1]);
+  const fromResults = Number((await visitor.locator('.sums div', { hasText: 'From results' }).locator('dd').textContent()).replaceAll(',', ''));
   await visitor.getByRole('navigation', { name: 'Rewards' }).getByRole('link', { name: 'Shop', exact: true }).click();
   assert.equal(balance, 17500 + fromResults, text);
   assert(fromResults > 0 && fromResults <= 300, text);

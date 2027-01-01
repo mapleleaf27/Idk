@@ -6,7 +6,7 @@ Conventions: text ids with a type prefix; times are Unix **milliseconds**; secre
 
 | Spec entity | Treatment |
 |---|---|
-| users | Not created: v1 has one administrator secret and no accounts |
+| users | Not created: one administrator secret, and anonymous reward accounts from migration 0009 |
 | anonymous_sessions | Merged into `workers` (an anonymous session *is* a worker) |
 | worker_capabilities | JSON column on `workers` |
 | job_attempts, job_leases | One table: each attempt is exactly one lease |
@@ -176,45 +176,7 @@ CREATE INDEX analyses_experiment ON analyses(experiment_id);
 UPDATE schema_meta SET version = 4;
 ```
 
-Positions stay in `experiments.config` and `jobs.payload`; disagreements are computed from `analyses` when requested and not stored, so a change of scorer version needs no migration. The tables below were planned for M6 and are **not used**; `positions` is still the plan for M7, and `disagreement_categories` is dropped.
-
-## Planned, replaced by migration 0005 (see below): positions
-
-```sql
-CREATE TABLE positions (
-  id TEXT PRIMARY KEY, position_key TEXT NOT NULL UNIQUE, fen TEXT NOT NULL,
-  side_to_move TEXT NOT NULL CHECK (side_to_move IN ('w','b')),
-  source_kind TEXT NOT NULL, source_ref TEXT, license TEXT, created_at INTEGER NOT NULL);
-
-CREATE TABLE position_analyses (
-  id TEXT PRIMARY KEY, position_id TEXT NOT NULL REFERENCES positions(id),
-  result_id TEXT NOT NULL REFERENCES results(id), build_id TEXT NOT NULL REFERENCES engine_builds(id),
-  search_config TEXT NOT NULL, restricted_move TEXT NOT NULL DEFAULT '', best_move TEXT,
-  completion TEXT NOT NULL CHECK (completion IN ('complete','timeout','stopped','error')),
-  time_ms INTEGER, UNIQUE (result_id, position_id, restricted_move));
-CREATE INDEX analyses_position ON position_analyses(position_id, build_id);
-
-CREATE TABLE analysis_lines (
-  analysis_id TEXT NOT NULL REFERENCES position_analyses(id), multipv INTEGER NOT NULL,
-  depth INTEGER, nodes INTEGER, score_type TEXT CHECK (score_type IN ('cp','mate','wdl')),
-  score_value INTEGER, score_white INTEGER, bound TEXT NOT NULL CHECK (bound IN ('exact','lower','upper')),
-  wdl TEXT, pv TEXT NOT NULL, PRIMARY KEY (analysis_id, multipv));
-
-CREATE TABLE disagreements (
-  id TEXT PRIMARY KEY, experiment_id TEXT NOT NULL REFERENCES experiments(id),
-  position_id TEXT NOT NULL REFERENCES positions(id),
-  analysis_a TEXT NOT NULL REFERENCES position_analyses(id),
-  analysis_b TEXT NOT NULL REFERENCES position_analyses(id),
-  scorer_version TEXT NOT NULL, score REAL NOT NULL CHECK (score BETWEEN 0 AND 100),
-  components TEXT NOT NULL, notes TEXT, created_at INTEGER NOT NULL,
-  UNIQUE (analysis_a, analysis_b, scorer_version));
-CREATE INDEX disagreements_rank ON disagreements(score DESC, id);
-
-CREATE TABLE disagreement_categories (
-  disagreement_id TEXT NOT NULL REFERENCES disagreements(id), category TEXT NOT NULL,
-  assigned_by TEXT NOT NULL CHECK (assigned_by IN ('rule','researcher')),
-  PRIMARY KEY (disagreement_id, category));
-```
+Positions stay in `experiments.config` and `jobs.payload`; disagreements are computed from `analyses` when requested and not stored, so a change of scorer version needs no migration.
 
 ## Migration 0005: datasets (Milestone 7, built)
 

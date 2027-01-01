@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { noteEngineUse, ratedGameInProgress, useRatedLock } from './fairplay.ts';
+import { noteEngineUse, onlineGameInProgress, useGameLock } from './fairplay.ts';
 import { loadEngine, type Runnable } from '../engine/load.ts';
 import type { SearchLimit } from '../engine/limits.ts';
+import { limitWords } from '../shared/labels.ts';
 import { matchPackage } from '../shared/release.ts';
 import type { RawSearch, UciEngine } from '../engine/uci-engine.ts';
 import { fromWhite, positionFrom, replay, summarise, type SummaryLine } from '../shared/uci.ts';
@@ -74,7 +75,7 @@ function Analyser({ builds }: { builds: BuildItem[] }) {
   const abort = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; abort.current?.abort(); engine.current?.engine.dispose(); engine.current = null; }; }, []);
-  const locked = useRatedLock();
+  const locked = useGameLock();
   useEffect(() => { if (locked) { abort.current?.abort(); engine.current?.engine.dispose(); engine.current = null; } }, [locked]);
 
   const build = builds.find(b => b.id === buildId)!;
@@ -86,7 +87,7 @@ function Analyser({ builds }: { builds: BuildItem[] }) {
     e?.preventDefault();
     if (!fen) return setError('That is not a legal position.');
     if (!legalOnly) return setError(`${only} is not a legal move in this position. Write moves like e2e4 or e7e8q.`);
-    if (ratedGameInProgress()) return setError('The site’s engines are off while you play a rated game in this browser. They come back when it ends.');
+    if (onlineGameInProgress()) return setError('The site’s engines are off while you play an online game in this browser. They come back when it ends.');
     noteEngineUse();
     const next: Run = { fen, build, limit: { type, value: Number(value) }, multipv: Number(multipv), only, threads: pkg.threaded ? threads : 1 };
     const controller = (abort.current = new AbortController());
@@ -135,7 +136,7 @@ function Analyser({ builds }: { builds: BuildItem[] }) {
 
   return (
     <>
-      {locked && <p className="notice" role="status">You are playing a rated game in this browser, so the engines are off until it ends.</p>}
+      {locked && <p className="notice" role="status">You are playing an <a href={`#/play/${locked}`}>online game</a> in this browser, so the site’s engines are off until it ends.</p>}
       <div className="play-layout analyse-layout">
         <div>
           <PlayBoard fen={shown} orientation={flip ? 'black' : 'white'} legal={held ? [] : legalMoves('standard', shown)} lastMove={lastMove} check={checkSquare('standard', shown)}
@@ -155,7 +156,7 @@ function Analyser({ builds }: { builds: BuildItem[] }) {
             <Field label="Limit value"><input type="number" min={1} max={pkg.limits.max[type]} required value={value} disabled={busy} onChange={e => setValue(e.target.value)} /></Field>
             {build.capabilities.multipv && <Field label="Lines to show"><select value={multipv} disabled={busy} onChange={e => setMultipv(e.target.value)}>{[1, 2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}</select></Field>}
             {pkg.threaded && playThreads() > 1 && <Field label="Threads"><select value={threads} disabled={busy} onChange={e => setThreads(Number(e.target.value))}>{Array.from({ length: playThreads() }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></Field>}
-            {build.capabilities.searchmoves && <Field label="Only consider this move (optional)"><input className="mono" placeholder="e2e4" maxLength={5} value={only} disabled={busy} onChange={e => setOnly(e.target.value.trim().toLowerCase())} /></Field>}
+            {build.capabilities.searchmoves && <Field label="Only this move (optional)"><input className="mono" placeholder="e2e4" maxLength={5} value={only} disabled={busy} onChange={e => setOnly(e.target.value.trim().toLowerCase())} /></Field>}
             {pkg.note && <details className="wide"><summary>About this build</summary><p className="muted">{pkg.note}</p></details>}
             <div className="wide actions">
               <button className="primary" disabled={busy || !fen}>Analyse</button>
@@ -181,7 +182,7 @@ function Analyser({ builds }: { builds: BuildItem[] }) {
               return (
                 <section key={l.multipv} className={i === view.line ? 'pv selected' : 'pv'}>
                   <h3>{scoreText(l, side)}</h3>
-                  <p className="muted">Depth {l.depth ?? '?'}{l.nodes !== undefined && `, ${l.nodes.toLocaleString()} nodes`}{l.timeMs !== undefined && `, ${l.timeMs.toLocaleString()} ms`}{wdl && `. White win, draw, loss estimate: ${wdl.map(n => `${(n / 10).toFixed(1)}%`).join(', ')}`}</p>
+                  <p className="muted">Depth {l.depth ?? '?'}{l.nodes !== undefined && `, ${l.nodes.toLocaleString('en')} nodes`}{l.timeMs !== undefined && `, ${l.timeMs.toLocaleString('en')} ms`}{wdl && `. White win, draw, loss estimate: ${wdl.map(n => `${(n / 10).toFixed(1)}%`).join(', ')}`}</p>
                   {l.deeperBound && <p className="muted">A deeper search of this line was unfinished, so the last complete one is shown.</p>}
                   <p className="moves">{moves.plies.map((p, n) => <button key={n} type="button" className="link mono" disabled={stale} aria-pressed={i === view.line && ply === n + 1} onClick={() => setView({ line: i, ply: n + 1 })}>{p.san}</button>)}{!moves.complete && <span className="muted"> (rest of line was not legal and is hidden)</span>}</p>
                 </section>
@@ -197,7 +198,7 @@ function Analyser({ builds }: { builds: BuildItem[] }) {
         <dl className="facts">
           <dt>Engine</dt><dd>{run.build.engine} {run.build.version}, {run.build.label}</dd>
           <dt>Position</dt><dd><code>{run.fen}</code></dd>
-          <dt>Limit</dt><dd>{run.limit.value.toLocaleString()} {run.limit.type}</dd>
+          <dt>Limit</dt><dd>{limitWords(run.limit)}</dd>
           <dt>Lines requested</dt><dd>{run.multipv}</dd>
           {run.threads > 1 && <><dt>Threads</dt><dd>{run.threads}</dd></>}
           <dt>Completion</dt><dd>{result.completion}</dd>

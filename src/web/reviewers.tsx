@@ -19,7 +19,7 @@ export function Reviewers({ admin }: { admin: boolean }) {
   return <>
     <h2>Reviewer</h2>
     <p className="muted">Reviewers read a fork’s first submitted change before volunteers build anything from that fork. The token stays in this tab only.</p>
-    {me ? <><p>Signed in as reviewer {me}.</p><button onClick={() => { sessionStorage.removeItem(REVIEWER); setMe(null); }}>Sign out</button></>
+    {me ? <><p>Signed in as reviewer {me}.</p><p><button onClick={() => { sessionStorage.removeItem(REVIEWER); setMe(null); }}>Sign out</button></p></>
       : <form onSubmit={signIn} className="form narrow"><Field label="Reviewer token" wide><input type="password" autoComplete="off" required value={token} onChange={e => setToken(e.target.value)} placeholder="ucrn_rv_…" /></Field><button className="primary">Use reviewer token</button></form>}
     {error && <p className="notice bad" role="alert">{error}</p>}
     {(admin || me) && <TrustedOwners />}

@@ -66,16 +66,18 @@ export function Taken({ variant, fen, side }: { variant: VariantId; fen: string;
 export const PlayerBar = ({ icon, children, taken, end }: { icon?: ReactNode; children: ReactNode; taken?: ReactNode; end?: ReactNode }) =>
   <div className="seat">{icon}<span className="seat-name">{children}{taken}</span>{end}</div>;
 
-/** Copies text and says so, or saves it as a file where copying is not allowed. */
-export function CopyPgn({ text, file }: { text: () => string; file: string }) {
+/** Copies text and says so. Where copying is not allowed it calls `instead`, or says that it could not. */
+export function CopyButton({ text, label, instead }: { text: () => string; label: string; /** Returns what to say. */ instead?: () => string }) {
   const [done, setDone] = useState('');
-  const save = () => {
-    const url = URL.createObjectURL(new Blob([text()], { type: 'application/x-chess-pgn' }));
-    Object.assign(document.createElement('a'), { href: url, download: file }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  };
   return <button type="button" onClick={async () => {
-    try { await navigator.clipboard.writeText(text()); setDone('Copied'); } catch { save(); setDone('Saved'); }
+    try { await navigator.clipboard.writeText(text()); setDone('Copied'); } catch { setDone(instead?.() ?? 'Could not copy'); }
     setTimeout(() => setDone(''), 2000);
-  }}>{done || 'Copy PGN'}</button>;
+  }}>{done || label}</button>;
 }
+/** Copies a game, or saves it as a file where copying is not allowed. */
+export const CopyPgn = ({ text, file }: { text: () => string; file: string }) => <CopyButton text={text} label="Copy PGN" instead={() => {
+  const url = URL.createObjectURL(new Blob([text()], { type: 'application/x-chess-pgn' }));
+  Object.assign(document.createElement('a'), { href: url, download: file }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return 'Saved';
+}} />;

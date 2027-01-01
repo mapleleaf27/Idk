@@ -17,7 +17,7 @@ It needs the browser build it was measured with (Stockfish 19 Lite, single threa
 
 ## What it was fitted to
 
-Rated blitz and rapid games on Lichess that started between 00:00 and 05:28 UTC on 1 June 2025, from the [open database](https://database.lichess.org/) (public domain, CC0): the first 122 MB of that month's file, 374,308 games, SHA-256 `0bb5b296f7273ef6455319e53084be9cd07ce050c5468808e17858bff1848e21`. For every 200 rating points from 600 to 2600, up to 2,400 players were sampled, with one position from one game of each. 379 of these had no real choice or too few moves. That leaves **21,749 moves by 21,345 players** (a player whose rating crossed one of those lines can appear twice). Accounts that Lichess has closed since were not removed.
+Rated blitz and rapid games on Lichess that started between 00:00 and 05:28 UTC on 1 June 2025, from the [open database](https://database.lichess.org/) (public domain, CC0): the first 122 MB of that month's file, 375,017 games (374,308 of them with moves), SHA-256 `0bb5b296f7273ef6455319e53084be9cd07ce050c5468808e17858bff1848e21`. For every 200 rating points from 600 to 2600, up to 2,400 players were sampled, with one position from one game of each. 379 of these had no real choice or too few moves. That leaves **21,749 moves by 21,345 players** (a player whose rating crossed one of those lines can appear twice). Accounts that Lichess has closed since were not removed.
 
 To repeat it (the first command three times with `--part 1/3`, `2/3` and `3/3` to use three cores):
 

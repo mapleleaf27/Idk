@@ -55,7 +55,7 @@ A buyer should treat these as open until checked on their side:
 | chessops (rules, move validation, PGN) | GPL-3.0-or-later | Used by the server, the web app and the tools. A proprietary fork would have to replace it. |
 | Stockfish 19 lite (browser review and play), `stockfish` npm package | GPL-3.0 | Shipped as separate WebAssembly files under `public/engines/`. Distributing them requires offering their source. |
 | Native Stockfish releases (catalogue only) | GPL-3.0-or-later | Not shipped. Listed by SHA-256 in `engines/catalog.json`; an operator downloads them. |
-| @lichess-org/zerofish (Leela in the browser) | AGPL-3.0-or-later | Optional; no Leela network is shipped because no licence for the networks was found (R2). |
+| @lichess-org/zerofish (Leela in the browser) | AGPL-3.0-or-later | The network is not in this repository, because no licence for it was found (R2 in `docs/TECHNICAL_RISKS.md`). **A build or upload folder made with `networks/maia-1500.pb` in place contains it and serves it to visitors.** Settle that question, or build without the file, before going public. |
 | 27 board figures from game-icons.net (`assets/figures/`) | CC BY 3.0 | Redrawn at build into the character boards. Commercial use is allowed; the authors' credit must stay visible. It is shown with each board in the shop and on the Help page, and recorded with file hashes in `assets/figures/manifest.json`. |
 | React, three.js, zod | MIT | No restriction beyond keeping the notices. |
 | pawnocchio 2.0.1 WebAssembly build (`engines/pawnocchio-wasm/`, served from `public/engines/pawnocchio-2.0.1-wasm/`) | Engine GPL-3.0; network CC BY-SA 4.0 | Built here from the official source with a published patch. Distributing it requires the licence texts and the corresponding source to go with it; the site serves both licence files and a SOURCE.txt naming the tag and patch. CC BY-SA requires credit to the pawnocchio project and that changes to the network be shared alike (the network is not changed). |
@@ -69,14 +69,14 @@ A buyer should treat these as open until checked on their side:
 
 ### Names and marks
 
-UCRN does not use any other company's name, logo or trade dress. "Stockfish" and "Leela Chess Zero" are named only to say which engine runs, as their licences allow.
+Apart from the engine logos in the table above, UCRN uses no other project's or company's logo or trade dress. Engine names are used only to say which engine runs.
 
 ## 5. Security and abuse
 
 `docs/SECURITY_MODEL.md` has the full model. In short:
 
 - **Accounts and sessions:** players have no passwords. A player is whoever holds a reward key, a long random string that stays in their browser; the server keeps only its SHA-256 hash, so a lost key cannot be recovered. Each seat of an online game has its own random token, also stored hashed. The administrator signs in with `ADMIN_SECRET` and gets a signed (HMAC), HttpOnly, SameSite=Strict cookie.
-- **Untrusted compute:** results from browsers and workers can be faked. The defences are replication, administrator re-runs, visible verification levels, and a per-worker share limit in each test. Points for results are capped, and those points buy only cosmetics.
+- **Untrusted compute:** results from browsers and workers can be faked. The defences are replication, administrator re-runs, visible verification levels, and a per-worker share limit in each test. Points for results are capped, and they buy only looks, titles and features of this site.
 - **Untrusted code:** submitted engine patches never run in browsers. They run only on desktop workers that opt in, inside a bubblewrap sandbox with no network (Linux only).
 - **Payments:** an item is granted only on a Stripe webhook whose signature and amount check out. A second payment for an item already owned is refunded automatically, and an open checkout is resumed, not duplicated.
 - **Fair play:** move times are recorded on the server, so a client cannot hide them. Points earned from games are taken back when an account is closed for fair play.

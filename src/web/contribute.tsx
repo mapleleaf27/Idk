@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { currentIdentity, pause, resume, setCreditName, setDuty, setWhileHidden, start, stop, useContribution, type Contribution } from './contribution.ts';
+import { RELEASE_PACKAGES } from '../shared/release.ts';
 import { api, Board, Loaded, useLoad, when } from './lib.tsx';
 import { Proposals } from './proposals.tsx';
 
@@ -9,6 +10,8 @@ interface Breakthrough {
   contributors: number; createdAt: number; credited: { name: string; games: number }[]; anonymousGames: number;
 }
 interface Standings { items: { name: string; results: number; breakthroughs: number }[]; anonymous: { results: number; workers: number } }
+/** The smallest and largest engine download, in whole megabytes. */
+const SIZES = ((mb: number[]) => [Math.min(...mb), Math.max(...mb)] as const)(RELEASE_PACKAGES.map(p => Math.round(p.files.reduce((n, f) => n + f.sizeBytes, 0) / 1e6)));
 const signed = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(Math.round(x))}`;
 
 /** Changes to engines that passed both a screening and an automatic confirmation match, and who computed them. */
@@ -25,7 +28,7 @@ function Breakthroughs() {
         <li key={b.id}>
           <strong>{b.candidate}</strong> beat {b.base}{b.major && <> <span className="status s-completed">major</span></>}
           {b.author && <> · proposed by {b.author}</>} · {when(b.createdAt)}
-          <br /><small>{b.elo ? <>Confirmation: {signed(b.elo.value)} Elo{b.elo.low !== null && b.elo.high !== null && <> [{signed(b.elo.low)}, {signed(b.elo.high)}]</>} over {b.pairs} pairs ({b.games} games).
+          <br /><small>{b.elo ? <>Confirmation: {signed(b.elo.value)} Elo{b.elo.low !== null && b.elo.high !== null && <> [{signed(b.elo.low)}, {signed(b.elo.high)}]</>} over {b.pairs.toLocaleString('en')} pairs ({b.games.toLocaleString('en')} games).
             {' '}The test stopped at a boundary, so this estimate leans high; the decision is what the test controls.</> : <>Confirmed over {b.pairs} pairs ({b.games} games); too few for an Elo estimate.</>}
           {b.major && <> “Major” means the whole interval is above +{d.majorElo} Elo.</>}</small>
           <br /><small>Credited: {b.credited.map(c => `${c.name} (${c.games})`).join(', ') || 'no named contributors'}{b.anonymousGames > 0 && `; anonymous contributors ${b.anonymousGames} games`}.
@@ -34,8 +37,8 @@ function Breakthroughs() {
       <h3>Contributors by name</h3>
       <p className="muted">Names are typed by contributors and not verified; results under the same name are added together.</p>
       <Loaded q={board}>{b => b.items.length === 0 ? <p className="muted">No named contributors yet.</p> : <table><thead><tr><th>Name</th><th>Accepted results</th><th>Breakthroughs</th></tr></thead>
-        <tbody>{b.items.map(r => <tr key={r.name}><td>{r.name}</td><td>{r.results}</td><td>{r.breakthroughs}</td></tr>)}</tbody>
-        <tfoot><tr><td>Anonymous ({b.anonymous.workers} workers)</td><td>{b.anonymous.results}</td><td></td></tr></tfoot></table>}</Loaded>
+        <tbody>{b.items.map(r => <tr key={r.name}><td>{r.name}</td><td>{r.results.toLocaleString('en')}</td><td>{r.breakthroughs}</td></tr>)}</tbody>
+        <tfoot><tr><td>Anonymous ({b.anonymous.workers.toLocaleString('en')} {b.anonymous.workers === 1 ? 'worker' : 'workers'})</td><td>{b.anonymous.results.toLocaleString('en')}</td><td></td></tr></tfoot></table>}</Loaded>
     </section>
   );
 }
@@ -88,7 +91,7 @@ export function Contribute({ admin = false }: { admin?: boolean }) {
             <select value={c.duty} onChange={e => setDuty(Number(e.target.value))}>
               <option value={1}>Continuously</option><option value={0.5}>About half the time</option><option value={0.25}>About a quarter of the time</option>
             </select>
-            <small>Rests between searches. A search that is running still uses a full thread.</small>
+            <small>{c.duty === 1 ? 'Goes straight on to the next search.' : 'Rests between searches. A search that is running still uses a full thread.'}</small>
           </label>
           <label className="field"><span>Name to credit (optional, public)</span>
             <input value={c.creditName} maxLength={32} disabled={c.phase !== 'off'} onChange={e => setCreditName(e.target.value)} placeholder="Anonymous" />
@@ -103,10 +106,10 @@ export function Contribute({ admin = false }: { admin?: boolean }) {
         <section aria-label="What it does" className="give-facts">
           <h2>What it does on your computer</h2>
           <dl>
-            <dt>Downloads</dt><dd>Each chess engine a job needs, about 2 to 3 MB, checked against its hashes before it runs.</dd>
+            <dt>Downloads</dt><dd>Each chess engine a job needs, from {SIZES[0]} to {SIZES[1]} MB, checked against its hashes before it runs.</dd>
             <dt>Uses</dt><dd>One processor thread, so power and battery. A game runs two copies of the engine, which take turns.</dd>
             <dt>Receives</dt><dd>Only positions, opening moves and search limits. Never code or commands to run.</dd>
-            <dt>Sends</dt><dd>The engine’s output, timings and counts, with a random worker number and your browser’s family. The app does not save your IP address in its database, though the host, Cloudflare, sees it.</dd>
+            <dt>Sends</dt><dd>The engine’s output, timings and counts, with a random worker number and your browser’s family. Your IP address is not saved with them, though the host, Cloudflare, sees it.</dd>
             <dt>Keeps here</dt><dd>A temporary worker key, in this tab until you close it.</dd>
             <dt>Stops</dt><dd>At once when you press Stop or close the tab. The job goes to someone else.</dd>
           </dl>

@@ -3,7 +3,7 @@
 | # | Risk | Evidence | Likelihood / impact | Response |
 |---|---|---|---|---|
 | R1 | **Licensing.** Distributing GPL/AGPL engines obliges us to provide corresponding source | Package metadata: stockfish GPL-3.0, chessops GPL-3.0-or-later, zerofish AGPL-3.0-or-later | Certain / high | AGPL project (D9), ship licence and source links with each build. Not legal advice |
-| R2 | **Maia weights licence unclear** | The Maia repository states GPL-3.0 for the software; its page states no separate licence for weights | Medium / high | M9: not shipped; the operator may add the file at their own decision. An issue asking the authors (CSSLab/maia-chess #80) showed no reply when read in 2026 |
+| R2 | **Maia weights licence unclear** | The Maia repository states GPL-3.0 for the software; its page states no separate licence for weights | Medium / high | M9: not in the repository; the operator may add the file at their own decision, and a build made with it serves it. An issue asking the authors (CSSLab/maia-chess #80) showed no reply when read in 2026 |
 | R3 | zerofish is a lightly documented 0.0.x package for Lichess's own use, one npm release | Gzipped network crashed with a misleading error; README says CPU only, small networks | High / medium | Pin hash; raw UCI only; plan to build from source for provenance |
 | R4 | Lc0 needs cross-origin isolation | Aborted without it in the spike | Certain / medium | Headers from M1; contributors without isolation get Stockfish jobs only |
 | R5 | Lc0 results are not exactly repeatable | Spike | Certain / medium | `repeatable: no`; no exact-match verification for it |

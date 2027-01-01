@@ -12,7 +12,7 @@ The scoring in `src/shared/fairplay.ts` asks, for every move, how likely a perso
 
 ## The games
 
-The first 126 MB of the June 2025 file of the [Lichess open database](https://database.lichess.org/) (CC0): 375,017 games that started between 00:00 and 05:28 UTC on 1 June 2025. SHA-256 of the part read: `0bb5b296f7273ef6455319e53084be9cd07ce050c5468808e17858bff1848e21`.
+The first 122 MB of the June 2025 file of the [Lichess open database](https://database.lichess.org/) (CC0): 375,017 games that started between 00:00 and 05:28 UTC on 1 June 2025. SHA-256 of the part read: `0bb5b296f7273ef6455319e53084be9cd07ce050c5468808e17858bff1848e21`.
 
 | | |
 |---|---|

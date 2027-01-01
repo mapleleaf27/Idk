@@ -191,6 +191,6 @@ The shared machine is noisy (±20% between runs), so these figures are two runs 
 
 - GPU training and GPU workers. The `train` stage is the interface a GPU backend would implement: read a manifest-checked dataset, write a validated checkpoint to the registry.
 - Policy targets are stored (teacher best move and PV) but no model uses them yet.
-- Distributed self-play through the coordinator. Local runs are the source of training data; the server's match experiments (now with distinct openings per pair) can supply games, but there is no export of server games into this pipeline yet.
+- Distributed self-play through the coordinator. Local runs are the source of training data; finished match games can be fetched from a server with `import-server`.
 - Clustering of positions, and active learning beyond difficulty-weighted sampling.
 - Contributed (untrusted) training data: needs replication and a reputation design first.

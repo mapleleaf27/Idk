@@ -84,6 +84,14 @@ try {
   await sq(b, 'e7').click(); await sq(b, 'e5').click();
   await a.waitForFunction(() => /e5/.test(document.querySelector('.movelist')?.textContent ?? ''));
   assert.match(await a.locator('.clock').first().textContent(), /^\d:\d\d$/);
+  const off = b.getByText('engines are off until it ends');
+  await b.goto(`${srv.url}/#/play?tab=computer`);
+  await off.waitFor();
+  await b.reload();
+  await off.waitFor();
+  await off.getByRole('link', { name: 'online game' }).click();
+  await b.getByText('Waiting for your opponent').or(b.locator('.board.play')).first().waitFor();
+  step('leaving the page of a game with a clock, or reloading, does not turn the engines back on');
   await a.getByRole('button', { name: 'Offer a draw' }).click();
   await b.getByText('Your opponent offers a draw.').waitFor();
   await b.screenshot({ path: 'tests/shots/43-play-online.png' });
@@ -91,6 +99,10 @@ try {
   await a.getByText('Draw: draw agreed.').waitFor();
   const review = a.getByRole('link', { name: 'Review this game' });
   await review.waitFor();
+  await b.getByText('Draw: draw agreed.').waitFor();
+  await b.goto(`${srv.url}/#/play?tab=computer`);
+  await b.getByRole('button', { name: /^Play / }).first().waitFor();
+  assert.equal(await off.count(), 0, 'the engines are back once the game is over');
   await a.getByText('See your mistakes and the better moves, move by move.').waitFor();
   step('moves reach the other browser, clocks run, a draw offer is accepted, and both players are offered a review');
 

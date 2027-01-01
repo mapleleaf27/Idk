@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { checkSquare, fogView, gameEnd, legalMoves, play, sanMoves, sideToMove, startFen, VARIANTS, variantOf, type GameEnd, type VariantId } from '../shared/variants.ts';
 import { finishOf, rewardKey, useCosmetics } from './cosmetics.ts';
-import { holdRatedLock, MoveMonitor, useRatedLock } from './fairplay.ts';
+import { holdGameLock, MoveMonitor, useGameLock } from './fairplay.ts';
 import { EvalBar, reviewLocal } from './review.tsx';
 import { EngineIcon } from './engine-icon.tsx';
 import { savedSettings, startReviewEngine, type ReviewEngine } from './review-engine.ts';
@@ -14,13 +14,13 @@ import { replay } from '../shared/uci.ts';
 import { aged, forecast, isProvisional, POOL_NAMES, poolOf, ratingIn, START_VOLATILITY, stakesFor, type Pool, type PoolRating } from '../shared/rating.ts';
 import { PLAY_STAKES } from '../shared/rewards.ts';
 import { api, Field } from './lib.tsx';
-import { useMe } from './me.ts';
+import { refreshMe, useMe } from './me.ts';
 import { gamePgn } from './pgn.ts';
 import { usePrefs } from './prefs.ts';
 import { playSound, useMoveSounds } from './sound.ts';
 import { PlayBoard, type PlayBoardProps } from './play/board.tsx';
 import { Board3DView } from './play/board3d.tsx';
-import { CopyPgn, MoveList, PlayerBar, Steps, Taken, useBrowse } from './play/parts.tsx';
+import { CopyButton, CopyPgn, MoveList, PlayerBar, Steps, Taken, useBrowse } from './play/parts.tsx';
 import { computerGames, dropGame, keepGame, positionsOf, useComputerGames, type ComputerGame } from './play/computer-games.ts';
 import { rememberLevel, usualLevel } from './play/levels.ts';
 import { useMyGames } from './play/my-games.ts';
@@ -34,16 +34,17 @@ import { MyEngines } from './play/my-engines-panel.tsx';
 type Color = 'white' | 'black';
 const other = (c: Color): Color => (c === 'white' ? 'black' : 'white');
 
-function VariantPicker({ value, onChange, allowed }: { value: VariantId; onChange: (v: VariantId) => void; allowed?: (v: VariantId) => boolean }) {
-  return (
+function VariantPicker({ value, onChange, allowed, why }: { value: VariantId; onChange: (v: VariantId) => void; allowed?: (v: VariantId) => boolean; /** Why some modes are not allowed. */ why?: string }) {
+  return (<>
     <div className="variants" role="group" aria-label="Game mode">
       {VARIANTS.map(v => {
         const ok = allowed ? allowed(v.id) : true;
-        return <button key={v.id} type="button" aria-pressed={value === v.id} disabled={!ok} onClick={() => onChange(v.id)} title={ok ? v.description : 'No opponent you picked plays this mode.'}>
+        return <button key={v.id} type="button" aria-pressed={value === v.id} disabled={!ok} onClick={() => onChange(v.id)} title={ok ? v.description : why}>
           <b>{v.name}</b><small className="muted">{v.description}</small></button>;
       })}
     </div>
-  );
+    {allowed && !VARIANTS.every(v => allowed(v.id)) && <p className="muted">{why}</p>}
+  </>);
 }
 
 const resultText = (end: GameEnd, names: Record<Color, string>) =>
@@ -87,10 +88,11 @@ function LocalGame({ setup, onExit, onRematch }: { setup: LocalSetup; onExit: ()
   };
 
   // Your games are kept as they are played, so closing the page loses nothing.
+  const kept = !!human && moves.length > (human === 'white' ? 0 : 1);
   useEffect(() => {
     const seat = human && setup[other(human)];
     if (!seat || seat.kind !== 'engine') return;
-    if (moves.length > (human === 'white' ? 0 : 1)) keepGame({ id: begin.id, variant: setup.variant, startFen: fens[0]!, n960: setup.n960 ?? null, moves, you: human, opponent: { id: seat.spec.id, name: seat.spec.name, level: seat.level, levelName: seat.spec.levels[seat.level]?.name ?? '' }, result: end?.result ?? null, reason: end?.reason ?? null, at: Date.now() });
+    if (kept) keepGame({ id: begin.id, variant: setup.variant, startFen: fens[0]!, n960: setup.n960 ?? null, moves, you: human, opponent: { id: seat.spec.id, name: seat.spec.name, level: seat.level, levelName: seat.spec.levels[seat.level]?.name ?? '' }, result: end?.result ?? null, reason: end?.reason ?? null, at: Date.now() });
     else dropGame(begin.id);
   }, [moves, end]);
 
@@ -167,23 +169,31 @@ function LocalGame({ setup, onExit, onRematch }: { setup: LocalSetup; onExit: ()
   // One evaluation at a time, in order, each kept: the coach needs the position before and after your move even when the
   // computer has already replied. Leaving the game stops the engine.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const queued = useRef(new Set<string>());
   const gone = useRef(new AbortController());
   useEffect(() => () => { gone.current.abort(); evaluator.current?.then(e => e.dispose(), () => {}); }, []);
-  useEffect(() => {
-    if (!canEval || !(barOn || coach)) return;
-    const signal = gone.current.signal;
+  /** Evaluates a position once. One that is only being looked back at is skipped if the board has moved on by its turn. */
+  function evaluate(position: string, past: boolean) {
+    if (!canEval || !(barOn || coach) || queued.current.has(position)) return;
+    queued.current.add(position);
+    const signal = gone.current.signal, forget = () => { queued.current.delete(position); };
     // The engine chosen for review; if it cannot start (revoked, or it needs an isolated page), the best one that can. A failure
     // is not kept, so the next move tries again (after an online game ends in another tab, for one).
     const bar = { limit: { type: 'nodes' as const, value: 150_000 }, lines: 1 };
     evaluator.current ??= startReviewEngine({ ...savedSettings(), ...bar }).catch(() => startReviewEngine({ ...savedSettings(), engine: 'auto', ...bar }));
     const engine = evaluator.current;
     engine.catch(() => { if (evaluator.current === engine) evaluator.current = null; });
-    queue.current = queue.current.then(() => signal.aborted ? null : engine.then(e => e.evaluate(fen, signal)))
-      .then(v => { if (v && !signal.aborted) setEvals(x => ({ ...x, [fen]: v })); }, () => {});
-    setHint(false);
-  }, [fen, barOn, coach]);
+    queue.current = queue.current.then(() => signal.aborted || (past && onBoard.current !== position) ? null : engine.then(e => e.evaluate(position, signal)))
+      .then(v => { if (!v) forget(); else if (!signal.aborted) setEvals(x => ({ ...x, [position]: v })); }, forget);
+  }
+  const onBoard = useRef(fenAt);
+  onBoard.current = fenAt;
+  useEffect(() => { evaluate(fen, false); if (fenAt !== fen) evaluate(fenAt, true); }, [fen, fenAt, barOn, coach]);
+  useEffect(() => { setHint(false); }, [fen]);
   const here = evals[fen], barEval = evals[fenAt];
-  const whiteSign = sideToMove(fenAt) === 'white' ? 1 : -1;
+  // Until the position on the board has its evaluation, the bar stays where it was.
+  const barAt = useRef<{ cp: number; mate: number | null }>({ cp: 0, mate: null });
+  if (barEval) { const sign = sideToMove(fenAt) === 'white' ? 1 : -1; barAt.current = { cp: toCp(barEval) * sign, mate: barEval.mate ? barEval.mate * sign : null }; }
   // Coach: how your last move compares with the engine's best, in the same terms as game review.
   // Your latest move, even after the computer has replied.
   const firstMover = sideToMove(fens[0]!);
@@ -211,7 +221,7 @@ function LocalGame({ setup, onExit, onRematch }: { setup: LocalSetup; onExit: ()
       <div>
         {bar(other(orientation))}
         <div className="board-with-bar">
-        {canEval && barOn && <EvalBar cp={barEval ? toCp(barEval) * whiteSign : 0} mate={barEval?.mate != null && barEval.mate !== 0 ? barEval.mate * whiteSign : null} flipped={orientation === 'black'} />}
+        {canEval && barOn && <EvalBar {...barAt.current} flipped={orientation === 'black'} />}
         <AnyBoard three={on3d && setup.variant !== 'crazyhouse'} fen={shown.fen} orientation={orientation} legal={legal} onMove={uci => apply(uci)} lastMove={lastShown} visible={shown.visible} check={checked}
           label={`${variantOf(setup.variant)!.name} board, ${turn} to move`} />
         </div>
@@ -226,7 +236,7 @@ function LocalGame({ setup, onExit, onRematch }: { setup: LocalSetup; onExit: ()
         {end ? <div className="gameover" role="status"><p><b>{end.result}</b> {resultText(end, names)}</p>
             {canEval && moves.length > 1 ? <><button className="primary lg" onClick={() => reviewLocal({ startFen: fens[0]!, moves, white: names.white, black: names.black, result: end.result, you: human })}>Review this game</button>
               <small>{human ? 'See your mistakes and the better moves, move by move.' : 'Every move classified and explained.'}</small></>
-              : <small>Game review covers ordinary chess and Chess960.</small>}</div>
+              : <small>{moves.length > 1 ? 'Game review covers ordinary chess and Chess960.' : 'Too short to review.'}</small>}</div>
           : <p role="status">{!live ? 'You are looking back. Step forward to the latest position to go on.' : turn === human ? 'Your move.' : `${names[turn]} to move.`}</p>}
         {coach && <div className="coach" role="status"><span className="coach-mark" aria-hidden="true">?</span><b>Coach</b> {coachNote ?? (turn === human ? 'Your move.' : 'Watching.')}
           {turn === human && !end && (hint ? <span> Hint: <b>{hintSan ?? '…'}</b></span> : <button onClick={() => setHint(true)}>Hint</button>)}</div>}
@@ -234,17 +244,20 @@ function LocalGame({ setup, onExit, onRematch }: { setup: LocalSetup; onExit: ()
         <p className="actions">
           {end ? <button className="primary" onClick={onRematch}>Play again, colours swapped</button> : null}
           {canTakeBack && <button onClick={takeBack}>Take back</button>}
-          {canEval && <label className="check"><input type="checkbox" checked={barOn} onChange={e => { localStorage.setItem('ucrn-evalbar', e.target.checked ? 'on' : 'off'); setBarOn(e.target.checked); }} /> Evaluation bar</label>}
           {!end && human && moves.length > 0 && <button onClick={() => setEnd({ result: human === 'white' ? '0-1' : '1-0', reason: 'you resigned' })}>Resign</button>}
           <button onClick={() => setFlip(f => !f)}>Flip board</button>
-          {has3d && <label className="check"><input type="checkbox" checked={on3d} onChange={e => set3d(e.target.checked)} /> 3D board</label>}
-          {end && !shownMoves.includes(null) && moves.length > 0 && <CopyPgn file="ucrn-game.pgn" text={() => gamePgn({ event: 'Game against the computer', site: location.host, white: names.white, black: names.black, result: end.result, reason: end.reason,
+          {end && !shownMoves.includes(null) && moves.length > 0 && <CopyPgn file="ucrn-game.pgn" text={() => gamePgn({ event: human ? 'Game against the computer' : 'Computer against computer', site: location.host, white: names.white, black: names.black, result: end.result, reason: end.reason,
             variant: setup.variant === 'standard' ? null : variantOf(setup.variant)!.name, startFen: fens[0]!, san: shownMoves as string[], at: Date.now() })} />}
           {end && canEval && <a className="button" href={`#/analyse?fen=${encodeURIComponent(fenAt)}`}>Analyse this position</a>}
-          <button className={end ? undefined : 'primary'} onClick={onExit}>New game</button>
+          <button onClick={onExit}>New game</button>
         </p>
-        {setup.variant === 'chess960' && <p className="muted">Starting position {setup.n960 ?? 'random'}.</p>}
-        <p className="muted">{human ? end ? 'This game is in your list on the Review page.' : 'Kept in this browser as you play: you can close the page and carry on later.' : 'Played in your browser.'}</p>
+        {(canEval || (has3d && setup.variant !== 'crazyhouse')) && <p className="board-options">
+          {canEval && <label className="check"><input type="checkbox" checked={barOn} onChange={e => { localStorage.setItem('ucrn-evalbar', e.target.checked ? 'on' : 'off'); setBarOn(e.target.checked); }} /> Evaluation bar</label>}
+          {has3d && setup.variant !== 'crazyhouse' && <label className="check"><input type="checkbox" checked={on3d} onChange={e => set3d(e.target.checked)} /> 3D board</label>}
+        </p>}
+        {setup.variant === 'chess960' && <p className="muted">Starting position {setup.n960 ?? 'picked at random'}.</p>}
+        {end && kept && canEval && moves.length > 1 && <p className="muted">This game is in your list on the <a href="#/review">Review</a> page.</p>}
+        {!end && human && <p className="muted">Kept in this browser as you play: you can close the page and carry on later.</p>}
       </aside>
     </div>
   );
@@ -283,6 +296,8 @@ function useOpponents() {
   return [list, () => setVersion(v => v + 1)] as const;
 }
 
+const onlyStandard = (o: OpponentSpec, v: VariantId) => `${o.name} does not play ${variantOf(v)!.name}, so the game mode is now ${variantOf('standard')!.name}.`;
+
 const asked = (name: string) => new URLSearchParams(location.hash.split('?')[1] ?? '').get(name);
 const askedOpponent = () => asked('vs');
 
@@ -307,7 +322,7 @@ function VsComputer({ onStart }: { onStart: (s: LocalSetup) => void }) {
     <>
       <Unfinished />
       <h2>Opponent</h2>
-      <OpponentPicker list={shown} value={all ? pick : 0} onChange={i => { if (!all) return; setSwitched(''); choose(i); if (!plays(list[i]!, variant)) setVariant('standard'); }} label="Opponent" />
+      <OpponentPicker list={shown} value={all ? pick : 0} onChange={i => { if (!all) return; choose(i); const fits = plays(list[i]!, variant); setSwitched(fits ? '' : onlyStandard(list[i]!, variant)); if (!fits) setVariant('standard'); }} label="Opponent" />
       {!all && <p><button type="button" onClick={() => setAll(true)}>Choose another opponent</button></p>}
       <MyEngines list={list} onChange={() => { setPick(0); reload(); }} />
       {!list.some(x => x.kind === 'stockfish') && <p className="muted">Stockfish and the practice partner appear here once the site owner has approved the browser build of Stockfish on the Engines page.</p>}
@@ -339,21 +354,23 @@ function EngineVsEngine({ onStart }: { onStart: (s: LocalSetup) => void }) {
   const [a, setA] = useState(0), [b, setB] = useState(0);
   const [la, setLa] = useState(1), [lb, setLb] = useState(2);
   const [pos, setPos] = useState('');
+  const [switched, setSwitched] = useState('');
   if (!list) return <p className="muted" role="status">Finding engines…</p>;
   const wa = list[a]!, wb = list[b]!;
-  const ok = plays(wa, variant) && plays(wb, variant);
+  const pick = (set: (i: number) => void) => (i: number) => { set(i); const fits = plays(list[i]!, variant); setSwitched(fits ? '' : onlyStandard(list[i]!, variant)); if (!fits) setVariant('standard'); };
   return (
     <>
       <div className="pairing">
-        <div><h2>White</h2><OpponentPicker list={list} value={a} onChange={setA} label="White engine" /><LevelPicker o={wa} value={Math.min(la, wa.levels.length - 1)} onChange={setLa} label="White strength" /></div>
-        <div><h2>Black</h2><OpponentPicker list={list} value={b} onChange={setB} label="Black engine" /><LevelPicker o={wb} value={Math.min(lb, wb.levels.length - 1)} onChange={setLb} label="Black strength" /></div>
+        <div><h2>White</h2><OpponentPicker list={list} value={a} onChange={pick(setA)} label="White engine" /><LevelPicker o={wa} value={Math.min(la, wa.levels.length - 1)} onChange={setLa} label="White strength" /></div>
+        <div><h2>Black</h2><OpponentPicker list={list} value={b} onChange={pick(setB)} label="Black engine" /><LevelPicker o={wb} value={Math.min(lb, wb.levels.length - 1)} onChange={setLb} label="Black strength" /></div>
       </div>
       <h2>Game mode</h2>
-      <VariantPicker value={variant} onChange={setVariant} allowed={v => plays(wa, v) && plays(wb, v)} />
-      <div className="form"><Position960 variant={variant} value={pos} onChange={setPos} /></div>
+      <VariantPicker value={variant} onChange={v => { setVariant(v); setSwitched(''); }} allowed={v => plays(wa, v) && plays(wb, v)} why="A mode is greyed out when one of the two engines does not play it." />
+      {switched && <p className="notice" role="status">{switched}</p>}
+      {variant === 'chess960' && <div className="form"><Position960 variant={variant} value={pos} onChange={setPos} /></div>}
       <p className="muted">One game, shown move by move. For results that mean something, use an experiment: one game says almost nothing about strength.</p>
       <p className="actions">
-        <button className="primary" disabled={!ok} onClick={() => onStart({ variant, n960: n960(pos),
+        <button className="primary" onClick={() => onStart({ variant, n960: n960(pos),
           white: { kind: 'engine', spec: wa, level: Math.min(la, wa.levels.length - 1) }, black: { kind: 'engine', spec: wb, level: Math.min(lb, wb.levels.length - 1) } })}>Start the game</button></p>
     </>
   );
@@ -465,11 +482,12 @@ function Online() {
   useEffect(() => {
     let live = true;
     const load = () => api<Lobby>('/play/games').then(l => live && (setLobby(l), setError('')), e => live && setError((e as Error).message));
-    load(); const id = setInterval(load, 4000);
+    load(); const id = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 4000);
     return () => { live = false; clearInterval(id); };
   }, []);
   const nameBody = () => { const n = name.trim(); localStorage.setItem(NAME_KEY, n); return n ? { name: n.slice(0, 32) } : {}; };
   const isRated = rated || stake > 0;
+  const noClock = Number(minutes) === 0, quickMinutes = noClock ? 5 : Number(minutes);
   async function create() {
     setBusy(true); setError('');
     try {
@@ -482,14 +500,13 @@ function Online() {
   async function quick() {
     setBusy(true); setError('');
     try {
-      const r = await api<{ id: string; token: string; matched: boolean }>('/play/quick', { method: 'POST', body: JSON.stringify({ variant, minutes: Math.max(0.5, Number(minutes) || 5), incrementSeconds: Number(inc), stake, ...nameBody(), rewardKey: key }) });
+      const r = await api<{ id: string; token: string; matched: boolean }>('/play/quick', { method: 'POST', body: JSON.stringify({ variant, minutes: quickMinutes, incrementSeconds: Number(inc), stake, ...nameBody(), rewardKey: key }) });
       localStorage.setItem(seatKey(r.id), r.token);
       location.hash = `#/play/${r.id}`;
     } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   }
-  async function join(id: string, needsKey: boolean) {
+  async function join(id: string) {
     setBusy(true); setError('');
-    if (needsKey && !key) { setError('This game is rated. Create a reward key on the Rewards page first.'); setBusy(false); return; }
     try { const r = await api<{ token: string }>(`/play/games/${id}/join`, { method: 'POST', body: JSON.stringify({ ...nameBody(), ...keyBody() }) }); localStorage.setItem(seatKey(id), r.token); location.hash = `#/play/${id}`; }
     catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   }
@@ -497,12 +514,13 @@ function Online() {
   return (
     <>
       <p>Play another person. No account: the browser that creates or joins a game keeps a secret seat key for it, so you can reload the page and carry on, but only in this browser.
-        With a reward key you can play <b>rated</b> games, which change your rating{mine?.games ? <> (yours in {POOL_NAMES[mine.pool]}: <b><Rating value={mine.value} provisional={mine.provisional} /></b>)</> : ''}.</p>
+        With a {key ? 'reward key' : <a href="#/rewards/key">reward key</a>} you can play <b>rated</b> games, which change your rating{mine?.games ? <> (yours in {POOL_NAMES[mine.pool]}: <b><Rating value={mine.value} provisional={mine.provisional} /></b>)</> : ''}.</p>
       <MyGames />
       <Field label="Your name (shown to your opponent)"><input value={name} maxLength={32} onChange={e => setName(e.target.value)} placeholder="Anonymous" /></Field>
       {key && <section aria-label="Quick match" className="panel">
         <h2>Quick match</h2>
-        <p className="muted">A rated game against the waiting player closest to your rating, with the variant, clock and stake chosen under “Create a game”. If nobody is close, a game opens for players within 200 of you.</p>
+        <p className="muted">A rated game against the waiting player closest to your rating, with the game mode, clock and stake chosen under “Create a game”. If nobody is close, a game opens for players within 200 of you.</p>
+        <p>Now: <b>{variantOf(variant)!.name}, {quickMinutes}+{Number(inc)}, {stake ? `${stake}-point stake` : 'no stake'}</b>.{noClock && ' A rated game needs a clock, so a quick match has 5 minutes each.'}</p>
         <p className="actions"><button className="primary" disabled={busy || !mine} onClick={quick}>Find a fair opponent</button></p>
       </section>}
       <h2>Waiting for an opponent</h2>
@@ -513,7 +531,8 @@ function Online() {
             <td>{g.hostTitle && <span className="player-title">{g.hostTitle}</span>} {g.host ?? 'Anonymous'} ({g.hostColor}){g.hostRating != null && <> · <Rating value={g.hostRating} provisional={g.hostDeviation != null && isProvisional({ deviation: g.hostDeviation })} /></>}</td>
             <td>{g.minutes ? `${g.minutes}+${g.incrementSeconds}` : 'No clock'}</td>
             <td>{g.rated ? <>{g.stake ? `${g.stake}-point stake` : 'Rated'}{g.maxRatingGap ? ` · within ${g.maxRatingGap}` : ''}{mine && g.hostRating != null && <><br /><small className="muted">{stakesLine(mine, g)}</small></>}</> : 'Casual'}</td>
-            <td><button disabled={busy || !!tokenOf(g.id) || outOfRange(g)} title={outOfRange(g) ? 'Your rating is outside this player’s range' : undefined} onClick={() => join(g.id, g.rated)}>{tokenOf(g.id) ? 'Yours' : outOfRange(g) ? 'Out of range' : 'Join'}</button></td></tr>)}
+            <td>{tokenOf(g.id) ? <a className="button" href={`#/play/${g.id}`}>Yours</a> : g.rated && !key ? <a className="button" href="#/rewards/key">Needs a key</a>
+              : <button disabled={busy || outOfRange(g)} title={outOfRange(g) ? 'Your rating is outside this player’s range' : undefined} onClick={() => join(g.id)}>{outOfRange(g) ? 'Out of range' : 'Join'}</button>}</td></tr>)}
         </tbody></table>}
       <h2>Create a game</h2>
       <VariantPicker value={variant} onChange={setVariant} />
@@ -523,17 +542,17 @@ function Online() {
         <Field label="Minutes each" hint="0 for no clock"><input type="number" min={0} max={60} value={minutes} onChange={e => setMinutes(e.target.value)} /></Field>
         <Field label="Seconds added a move"><input type="number" min={0} max={60} value={inc} onChange={e => setInc(e.target.value)} /></Field>
         <Position960 variant={variant} value={pos} onChange={setPos} />
-        <label className="check"><input type="checkbox" checked={listed} onChange={e => setListed(e.target.checked)} /> List it in the lobby (otherwise only people with the link can join)</label>
-        <label className="check"><input type="checkbox" checked={isRated} disabled={!key || stake > 0} onChange={e => setRated(e.target.checked)} /> Rated (changes both players’ ratings{key ? '' : '; needs a reward key from the Rewards page'})</label>
+        <label className="check"><input type="checkbox" checked={listed} onChange={e => setListed(e.target.checked)} /> <span>List it in the lobby (otherwise only people with the link can join)</span></label>
+        <label className="check"><input type="checkbox" checked={isRated} disabled={!key || stake > 0} onChange={e => setRated(e.target.checked)} /> <span>Rated: changes both players’ ratings{key ? '' : <> (needs a <a href="#/rewards/key">reward key</a>)</>}</span></label>
         <Field label="Opponents" hint="Rated games only: refuse players whose rating is too far from yours.">
           <select value={gap} disabled={!key || !isRated} onChange={e => setGap(Number(e.target.value))}><option value={0}>Any rating</option>
             {[100, 200, 300, 500].map(n => <option key={n} value={n}>Within {n} of me</option>)}</select></Field>
-        <Field label="Stake" hint={key ? 'The pot is twice this. Each player puts in their expected share by rating: the favourite risks more and wins less. The winner takes the pot, a draw splits it, an aborted game returns it. Makes the game rated; needs a clock.' : 'Create a reward key on the Rewards page to play for points.'}>
+        <Field label="Stake" hint={key ? 'The pot is twice this. Each player puts in their expected share by rating: the favourite risks more and wins less. The winner takes the pot, a draw splits it, an aborted game returns it. Makes the game rated; needs a clock.' : 'Playing for points needs a reward key.'}>
           <select value={stake} disabled={!key} onChange={e => setStake(Number(e.target.value))}><option value={0}>No points</option>
             {PLAY_STAKES.map(n => <option key={n} value={n}>{n} points</option>)}</select></Field>
       </div>
-      {isRated && Number(minutes) === 0 && <p className="notice">A rated game needs a clock, so that a player who stops moving loses on time.</p>}
-      <p className="actions"><button className="primary" disabled={busy} onClick={create}>Create game</button></p>
+      {isRated && noClock && <p className="notice">A rated game needs a clock, so that a player who stops moving loses on time.</p>}
+      <p className="actions"><button className="primary" disabled={busy || (isRated && noClock)} onClick={create}>Create game</button></p>
       <RatingTable />
     </>
   );
@@ -551,7 +570,7 @@ function OnlineGame({ id }: { id: string }) {
   const [has3d, on3d, set3d] = use3d();
   const { confirmMoves } = usePrefs();
   const seq = useRef(0);
-  const mine = useCosmetics().equipped;
+  const { equipped: mine, key } = useCosmetics();
   const owned = useOwned();
   const [premove, setPremove] = useState<string | null>(null);
   const [unsent, setUnsent] = useState<string | null>(null);
@@ -562,15 +581,22 @@ function OnlineGame({ id }: { id: string }) {
     try { const v = await api<OnlineView>(`/play/games/${id}`, { headers: auth(id) }); if (n === seq.current) { setG(v); setFetchedAt(Date.now()); setError(''); } }
     catch (x) { if (n === seq.current) setError((x as Error).message); }
   };
-  useEffect(() => { load(); const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 1500); return () => clearInterval(t); }, [id]);
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
+  const over = g?.status === 'finished' || g?.status === 'aborted';
+  // A finished game does not change, except that its ratings may be worked out a moment later.
+  useEffect(() => {
+    if (over) { const t = setTimeout(load, 3000); return () => clearTimeout(t); }
+    load(); const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 1500);
+    return () => clearInterval(t);
+  }, [id, over]);
+  useEffect(() => { if (over) return; const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, [over]);
 
-  // Fair play: the page watches your thinking time and reports it with each move; while a rated game is on, the site's engines
-  // are off in every tab of this browser (src/web/fairplay.ts).
+  // Fair play: the page watches your thinking time and reports it with each move (src/web/fairplay.ts).
   useEffect(() => { if (!g?.you) return; const m = new MoveMonitor(() => boardRef.current); monitor.current = m; return () => { m.dispose(); monitor.current = null; }; }, [g?.you]);
   useEffect(() => { if (g?.you && g.status === 'active' && g.turn === g.you) monitor.current?.turnStarted(); }, [g?.ply, g?.turn, g?.status, g?.you]);
   // Every online game you play, rated or not, switches the site's engines off in every tab of this browser until it ends.
-  useEffect(() => { if (g?.you && g.status === 'active') return holdRatedLock(id); }, [g?.you, g?.status]);
+  const left = useRef(0);
+  left.current = g?.status === 'active' ? (g.white.ms ?? 0) + (g.black.ms ?? 0) : 0;
+  useEffect(() => { if (g?.you && g.status === 'active') return holdGameLock(id, () => left.current); }, [g?.you, g?.status]);
   const sendMove = (uci: string, ply: number) => act('move', { uci, ply, ...(monitor.current ? { client: monitor.current.report() } : {}) });
   // A premove is played as soon as it is your turn, if it is legal then; otherwise it is dropped.
   useEffect(() => {
@@ -602,7 +628,7 @@ function OnlineGame({ id }: { id: string }) {
   useEffect(() => {
     if (g?.you && began.current === 'open' && g.status === 'active') playSound('start');
     began.current = g?.status ?? null;
-    if (g?.status === 'finished' || g?.status === 'aborted') finishedGame(id);
+    if (over) { finishedGame(id); if (g?.rated && g.you) refreshMe(); }
   }, [g?.status]);
   const short = useRef(false);
   useEffect(() => {
@@ -617,27 +643,24 @@ function OnlineGame({ id }: { id: string }) {
     catch (x) { setError((x as Error).message); load(); }
   }
   async function join() {
-    const key = rewardKey();
-    if (g?.rated && !key) { setError('This game is rated. Create a reward key on the Rewards page first.'); return; }
     try { const r = await api<{ token: string }>(`/play/games/${id}/join`, { method: 'POST', body: JSON.stringify({ ...(joinName ? { name: joinName } : {}), ...keyBody() }) }); localStorage.setItem(seatKey(id), r.token); load(); }
     catch (x) { setError((x as Error).message); }
   }
   if (!g) return error ? <div className="notice bad" role="alert"><p>{error}</p><a href="#/play">Back to Play</a></div> : <p className="muted" role="status">Loading the game…</p>;
   const v = variantOf(g.variant)!;
-  const me = g.you;
+  const me = g.you, needsKey = g.rated && !key;
   const orientation: Color = flip ? other(me ?? 'white') : me ?? 'white';
   const name = (c: Color) => (c === me ? 'You' : g[c].name ?? (g[c].joined ? 'Anonymous' : 'waiting…'));
   const Who = ({ c }: { c: Color }) => <b>{g[c].title && <span className="player-title">{g[c].title}</span>} {name(c)}{g[c].rating != null && <span className="muted"> (<Rating value={g[c].rating!} provisional={g[c].provisional} />{g[c].delta != null && <span className={g[c].delta! >= 0 ? 'up' : 'down'}> {g[c].delta! >= 0 ? '+' : ''}{Math.round(g[c].delta!)}</span>})</span>}</b>;
   const ms = (c: Color) => { const m = g[c].ms; if (m == null) return null; return g.status === 'active' && g.turn === c ? Math.max(0, m - (now - fetchedAt)) : m; };
   const Clock = ({ c }: { c: Color }) => { const m = ms(c); return m == null ? null : <span className={`clock${g.status === 'active' && g.turn === c ? ' running' : ''}${m < 20_000 ? ' low' : ''}`} role="timer" aria-label={`${c} clock`}>{fmt(m)}</span>; };
   const link = `${location.origin}${location.pathname}#/play/${id}`;
-  const over = g.status === 'finished' || g.status === 'aborted';
   // Each side's pieces wear that player's own finish, so both players see each other's style. Your own side, if you sat down
   // without a reward key, wears what you have on.
   const looks = { ...mine, finish: null, finishWhite: g.white.look ?? (me === 'white' ? finishOf(mine, 'white') : null), finishBlack: g.black.look ?? (me === 'black' ? finishOf(mine, 'black') : null) };
   const canPremove = !!me && g.status === 'active' && g.turn !== me && owned.includes('feature-premove') && g.variant !== 'fog' && !!g.fen;
   const shownFen = unsent && g.fen && fens ? play(g.variant, g.fen, unsent) ?? g.fen : live ? g.fen : fens?.[at] ?? g.fen;
-  const Side = ({ c }: { c: Color }) => <span className={`side-chip ${c}`}>{c === 'white' ? 'White' : 'Black'}{c === 'white' ? ' · moves first' : ''}</span>;
+  const Side = ({ c }: { c: Color }) => <span className={`side-chip ${c}`}>{COLOR[c]}</span>;
   return (
     <>
       <p><a href="#/play">← Play</a></p>
@@ -658,27 +681,27 @@ function OnlineGame({ id }: { id: string }) {
           {fens && <Steps at={at} count={g.ply} go={go} />}
         </div>
         <aside>
-          {me ? <p className={`side-banner ${me}`} role="note">You play <b>{me === 'white' ? 'White' : 'Black'}</b>. {me === 'white' ? 'White moves first: you start.' : 'White moves first: your opponent starts.'}</p>
-            : <p className="side-banner" role="note">White moves first. White: <b>{g.white.name ?? 'Anonymous'}</b>; Black: <b>{g.black.name ?? (g.black.joined ? 'Anonymous' : 'waiting…')}</b>.</p>}
+          {me ? <p className={`side-banner ${me}`} role="note">You play{over ? 'ed' : ''} <b>{COLOR[me]}</b>{over || g.ply > 0 ? '.' : me === 'white' ? ' and move first.' : '. White moves first.'}</p>
+            : <p className="side-banner" role="note">{g.status === 'open' ? 'This game is waiting for a second player.' : over ? 'This game is over.' : 'You are watching this game.'}</p>}
           <h2>{v.name}</h2>
-          <p className="muted">{v.description}{g.clock ? ` ${g.clock.initialMs / 60_000} minutes each, plus ${g.clock.incrementMs / 1000} s a move.` : ' No clock.'}</p>
+          <p className="muted">{v.description} {g.clock ? paceText(g.clock) : 'No clock.'}</p>
           {g.rated && <p className="stake">{stakeText(g)}</p>}
           {error && <p className="notice bad" role="alert">{error}</p>}
-          <p role="status">{g.status === 'open' ? (me ? 'Waiting for someone to join. Send them the link below.' : 'This game is waiting for a second player.')
-            : g.status === 'active' ? (me ? (g.turn === me ? 'Your move.' : 'Their move.') : `${g.turn} to move.`)
-            : g.status === 'aborted' ? `Called off: ${g.reason}.` : <><b>{g.result}</b> {g.result === '1/2-1/2' ? `Draw: ${g.reason}.` : `${name(g.result === '1-0' ? 'white' : 'black')} won: ${g.reason}.`}</>}</p>
+          <p role="status">{g.status === 'open' ? me ? 'Waiting for someone to join. Send them the link below.' : needsKey ? <>It is rated, so joining needs a reward key: <a href="#/rewards/key">make one</a> (free, no account), then come back to this page.</> : 'Take the other side to start.'
+            : g.status === 'active' ? (me ? (g.turn === me ? 'Your move.' : 'Their move.') : `${COLOR[g.turn]} to move.`)
+            : g.status === 'aborted' ? `Called off: ${reasonText(g.reason)}.` : <><b>{g.result}</b> {g.result === '1/2-1/2' ? `Draw: ${reasonText(g.reason)}.` : `${name(g.result === '1-0' ? 'white' : 'black')} won: ${reasonText(g.reason)}.`}</>}</p>
           {over && <div className="gameover">
             {g.moves.length > 1 && (g.variant === 'standard' || g.variant === 'chess960')
               ? <><a className="button primary lg" href={`#/review/${g.id}`}>Review this game</a><small>{g.you ? 'See your mistakes and the better moves, move by move.' : 'Every move classified and explained.'}</small></>
               : <small>{g.moves.length > 1 ? 'Game review covers ordinary chess and Chess960.' : 'Too short to review.'}</small>}</div>}
-          {g.status === 'open' && !me && <p><button className="primary" onClick={join}>Join this game</button></p>}
+          {g.status === 'open' && !me && !needsKey && <p><button className="primary" onClick={join}>Join this game</button></p>}
           {premove && <p className="notice">Premove: <b>{premove}</b>, played when it is your turn. <button onClick={() => setPremove(null)}>Cancel</button></p>}
           {canPremove && !premove && <p className="muted">Premoves are on: make your next move now and it is played the moment it is your turn.</p>}
-          {g.rated && me && g.status === 'active' && <p className="muted fairplay-note">Rated game: the site’s engines are off in this browser until it ends. Using an engine or another person’s help is cheating; games are analysed afterwards.</p>}
+          {me && g.status === 'active' && <p className="muted fairplay-note">The site’s engines are off in this browser {g.clock ? 'until this game ends' : 'while this game is open'}.{g.rated && ' Using an engine or another person’s help is cheating; rated games are analysed afterwards.'}</p>}
           {g.drawOffer && g.status === 'active' && me && (g.drawOffer === me ? <p className="muted">You offered a draw.</p>
             : <p className="notice">Your opponent offers a draw. <button onClick={() => act('draw', { action: 'accept' })}>Accept</button> <button onClick={() => act('draw', { action: 'decline' })}>Decline</button></p>)}
           <MoveList moves={fens ? sanMoves(g.variant, g.startFen!, g.moves) : g.moves} at={at} onPick={fens ? go : undefined} />
-          <p className="actions">
+          <div className="actions">
             {me && g.status === 'open' && <button onClick={() => act('resign', {})}>Cancel the game</button>}
             {me && g.status === 'active' && <>
               <button onClick={() => { if (confirm(g.ply < 2 ? 'Call the game off?' : 'Resign this game?')) act('resign', {}); }}>{g.ply < 2 ? 'Abort' : 'Resign'}</button>
@@ -690,14 +713,18 @@ function OnlineGame({ id }: { id: string }) {
             {over && shownFen && (g.variant === 'standard' || g.variant === 'chess960') && <a className="button" href={`#/analyse?fen=${encodeURIComponent(shownFen)}`}>Analyse this position</a>}
             {over && <a className="button" href="#/play">New game</a>}
             {over && g.you && <ReportOpponent id={g.id} />}
-          </p>
-          {!over && <Field label="Link to this game" wide><input readOnly value={link} onFocus={e => e.target.select()} /></Field>}
-          {!me && g.status !== 'open' && <p className="muted">You are watching.</p>}
+          </div>
+          {!over && <div className="copy-row"><Field label="Link to this game"><input readOnly value={link} onFocus={e => e.target.select()} /></Field><CopyButton label="Copy link" text={() => link} /></div>}
         </aside>
       </div>
     </>
   );
 }
+const COLOR: Record<Color, string> = { white: 'White', black: 'Black' };
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const paceText = (c: { initialMs: number; incrementMs: number }) => `${c.initialMs < 60_000 ? count(c.initialMs / 1000, 'second') : count(c.initialMs / 60_000, 'minute')} each${c.incrementMs ? `, and ${count(c.incrementMs / 1000, 'second')} more for every move` : ''}.`;
+/** Why a game ended, as the server puts it, in words for a sentence. */
+const reasonText = (r: string | null) => ({ cancelled: 'the host cancelled it', abandoned: 'nobody moved for too long', 'aborted before both sides moved': 'a player left before both had moved' } as Record<string, string>)[r ?? ''] ?? (r ?? '').replace(/^(white|black)\b/, c => COLOR[c as Color]);
 /** The rated line under a game: the pot and each share, and once it ends what this player won or lost. */
 function stakeText(g: OnlineView): string {
   const me = g.you, pot = g.white.stake + g.black.stake;
@@ -706,7 +733,7 @@ function stakeText(g: OnlineView): string {
   if (me && pot && g.status === 'finished') {
     const back = g.result === '1/2-1/2' ? (me === 'white' ? Math.ceil(pot / 2) : Math.floor(pot / 2)) : (g.result === '1-0') === (me === 'white') ? pot : 0;
     const net = back - g[me].stake;
-    mine = net >= 0 ? ` You won ${net} points.` : ` You lost ${-net} points.`;
+    mine = net === 0 ? ' Your points are unchanged.' : net > 0 ? ` You won ${count(net, 'point')}.` : ` You lost ${count(-net, 'point')}.`;
   } else if (me && pot && g.status === 'aborted') mine = ' Your share came back.';
   return `Rated.${shares}${mine}`;
 }
@@ -716,8 +743,8 @@ const lastOwn = (moves: (string | null)[], me: Color) => { const own = moves.fil
 
 type Tab = 'computer' | 'engines' | 'online';
 function EnginesOffNotice() {
-  const locked = useRatedLock();
-  return locked ? <p className="notice" role="status">You are playing a <a href={`#/play/${locked}`}>rated game</a> in this browser, so the site’s engines are off until it ends.</p> : null;
+  const locked = useGameLock();
+  return locked ? <p className="notice" role="status">You are playing an <a href={`#/play/${locked}`}>online game</a> in this browser, so the site’s engines are off until it ends.</p> : null;
 }
 /** Starts the game begun on the home page: the visitor has White and the move is made; the opponent is the first in the list. */
 function FirstMove({ move, onStart }: { move: string; onStart: (s: LocalSetup | null) => void }) {
@@ -757,7 +784,10 @@ export function Play({ id }: { id?: string }) {
   const [resume, setResume] = useState(() => (id ? null : asked('resume')));
   const [n, setN] = useState(0);
   // The same page is already open when a game is picked from its list.
-  useEffect(() => { const f = () => { const r = asked('resume'); if (r) { setGame(null); setResume(r); } }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => {
+      const r = asked('resume'), t = asked('tab');
+      if (r) { setGame(null); setResume(r); } else if (t === 'computer' || t === 'engines' || t === 'online') { setGame(null); setTab(t); }
+    }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   // A game against the computer has the address of this page, so a link to Play has to leave it itself. Yours are kept.
   useEffect(() => { const f = (e: MouseEvent) => { if ((e.target as Element).closest?.('a[href="#/play"]')) setGame(null); }; addEventListener('click', f); return () => removeEventListener('click', f); }, []);
   const choose = (t: Tab) => { sessionStorage.setItem('ucrn-play-tab', t); setTab(t); };

@@ -33,7 +33,7 @@ export function Datasets({ admin }: { admin: boolean }) {
         <div className="scroll"><table aria-label="Datasets">
           <thead><tr><th>Name</th><th>Positions</th><th>Licence</th><th>State</th><th>Export</th></tr></thead>
           <tbody>{items.map(d => <tr key={d.id}>
-            <td><a href={`#/datasets/${d.id}`}>{d.name}</a></td><td>{d.positionCount}</td><td>{d.license}</td>
+            <td><a href={`#/datasets/${d.id}`}>{d.name}</a></td><td>{d.positionCount.toLocaleString('en')}</td><td>{d.license}</td>
             <td>{d.frozen ? 'Frozen' : 'Open'}</td><td>{!d.redistributable ? 'Not allowed' : d.frozen ? 'Available' : 'After freezing'}</td>
           </tr>)}</tbody>
         </table></div>
@@ -75,7 +75,8 @@ export function DatasetDetail({ id, admin }: { id: string; admin: boolean }) {
       total.added += r.added; total.duplicates += r.duplicates; total.newToRegistry += r.newToRegistry;
     }
     setText('');
-    return `${total.added} added, ${total.duplicates} already in this dataset (ignored). ${total.newToRegistry} had never been stored before.`;
+    const n = (x: number) => x.toLocaleString('en');
+    return `${n(total.added)} added, ${n(total.duplicates)} already in this dataset (ignored). ${n(total.newToRegistry)} had never been stored before.`;
   });
   const freeze = () => run(async () => { await api(`/datasets/${id}/freeze`, { method: 'POST', body: '{}' }); return 'Frozen. The checksum below now identifies exactly these positions.'; });
   /** Downloads every page and checks the whole against the checksum the server published, before offering the file. */
@@ -100,10 +101,11 @@ export function DatasetDetail({ id, admin }: { id: string; admin: boolean }) {
       const shown = d.items.find(i => i.fen === pick) ?? d.items[0];
       return (
         <>
+          <p><a href="#/datasets">← Datasets</a></p>
           <header className="page"><h1>{d.name}</h1><span className={`status s-${d.frozen ? 'completed' : 'draft'}`}>{d.frozen ? 'frozen' : 'open'}</span></header>
           {d.description && <p>{d.description}</p>}
           <dl className="facts">
-            <dt>Positions</dt><dd>{d.positionCount}</dd>
+            <dt>Positions</dt><dd>{d.positionCount.toLocaleString('en')}</dd>
             <dt>Source</dt><dd>{d.source}{d.experimentId && <> (<a href={`#/experiments/${d.experimentId}`}>experiment</a>)</>}</dd>
             <dt>Licence</dt><dd>{d.license}</dd>
             <dt>Redistribution</dt><dd>{d.redistributable ? 'Allowed' : 'Not allowed: the positions are not shown and cannot be exported'}</dd>
@@ -144,7 +146,7 @@ export function DatasetDetail({ id, admin }: { id: string; admin: boolean }) {
             </div>
             <h2>Freeze</h2>
             <p className="muted">Freezing cannot be undone. No position can be added or removed afterwards, and the checksum identifies exactly what is in the dataset.</p>
-            <button disabled={busy || d.positionCount < 1} onClick={freeze}>Freeze this dataset</button>
+            <p className="actions"><button disabled={busy || d.positionCount < 1} onClick={freeze}>Freeze this dataset</button></p>
           </>}
         </>
       );

@@ -17,7 +17,7 @@ export function Library({ admin }: { admin: boolean }) {
     <>
       <header className="page"><h1>Library</h1></header>
       <p className="muted">A catalogue of engines, networks, datasets, papers and tools used in this research, with their licences and file hashes. UCRN records where things are and what their terms are. It does not store the files.</p>
-      <div className="form" role="search">
+      <div className="form three" role="search">
         <Field label="Kind"><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}><option value="">All</option>{Object.entries(RESOURCE_KINDS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
         <Field label="Search"><input value={f.q} maxLength={100} onChange={e => setF({ ...f, q: e.target.value })} /></Field>
         <Field label="Tag"><input value={f.tag} maxLength={30} onChange={e => setF({ ...f, tag: e.target.value })} /></Field>
@@ -25,7 +25,7 @@ export function Library({ admin }: { admin: boolean }) {
       <Loaded q={q}>{({ items }) => items.length === 0 ? qs ? <p className="empty">Nothing matches.</p> : <div className="empty"><h2>Nothing is listed yet</h2><p>{admin ? 'Add the first entry below.'
         : <>The site’s owner adds entries here as the research uses them. The engines this site runs, with their authors and licences, are on the <a href="#/engines">Engines</a> page; who made the pieces and boards is under <a href="#/docs/credits">Credits</a>.</>}</p></div> : (
         <div className="scroll"><table aria-label="Resources">
-          <thead><tr><th>Name</th><th>Kind</th><th>Creator</th><th>Versions</th><th>Can be downloaded</th></tr></thead>
+          <thead><tr><th>Name</th><th>Kind</th><th>Creator</th><th>Versions</th><th>File</th></tr></thead>
           <tbody>{items.map(r => <tr key={r.id}>
             <td><a href={`#/library/${r.id}`}>{r.name}</a>{r.tags.length > 0 && <small className="muted"> {r.tags.join(', ')}</small>}</td>
             <td>{RESOURCE_KINDS[r.kind]}</td><td>{r.creator}</td><td>{r.versions}</td><td>{r.openVersions > 0 ? 'Yes' : 'No'}</td>
@@ -60,6 +60,7 @@ export function LibraryDetail({ id, admin }: { id: string; admin: boolean }) {
   return (
     <Loaded q={q}>{r => (
       <>
+        <p><a href="#/library">← Library</a></p>
         <header className="page"><h1>{r.name}</h1></header>
         <p className="muted">{RESOURCE_KINDS[r.kind]} by {r.creator}{r.tags.length > 0 && <>. Tags: {r.tags.join(', ')}</>}</p>
         {r.description && <p>{r.description}</p>}
@@ -80,10 +81,10 @@ export function LibraryDetail({ id, admin }: { id: string; admin: boolean }) {
             </dl>
             {v.knownFile && <p className="muted">This hash matches a file registered for an engine build on this site.</p>}
             {v.withdrawn ? <p className="muted">Withdrawn: not offered.</p>
-              : v.download ? <p><a className="button" href={v.download} rel="noopener noreferrer">{v.datasetId ? 'Get the dataset' : 'Go to the file'}</a> <span className="muted">{v.datasetId ? 'Frozen datasets only.' : <>Opens {new URL(v.location!).hostname}, outside UCRN. Check the file against the hash above.</>}</span></p>
+              : v.download ? <p className="actions"><a className="button" href={v.download} rel="noopener noreferrer">{v.datasetId ? 'Get the dataset' : 'Go to the file'}</a> <span className="muted">{v.datasetId ? 'Frozen datasets only.' : <>Opens {new URL(v.location!).hostname}, outside UCRN. Check the file against the hash above.</>}</span></p>
               : !v.redistributable ? <p className="muted">Not offered here: the owner has not allowed it to be handed out. Get it from the source above, under its licence.</p>
               : <p className="muted">No file or link is recorded for this version.</p>}
-            {admin && !v.withdrawn && <button onClick={() => withdraw(v)}>Withdraw this version</button>}
+            {admin && !v.withdrawn && <p className="actions"><button onClick={() => withdraw(v)}>Withdraw this version</button></p>}
           </section>
         ))}
         {admin && <>

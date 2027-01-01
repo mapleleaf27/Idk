@@ -1,6 +1,6 @@
-# UCRN Architecture (Milestone 0)
+# UCRN Architecture
 
-Status: **Milestones 1 to 9 built, and the desktop-worker slice of 10** (registry, experiments, admin sign-in, health, Stockfish analysis in the browser, job coordination, stored results, command-line worker, opt-in browser contributor, engine matches with statistics). Disagreement scoring (`ds-1`) is built.
+This is the design from Milestone 0, with notes on what was built. Everything in it is built unless it says otherwise. The Play side of the site came later and is described in the [README](../README.md), [RATINGS.md](RATINGS.md), [FAIR_PLAY.md](FAIR_PLAY.md), [PUZZLES.md](PUZZLES.md) and [HUMAN_MODEL.md](HUMAN_MODEL.md).
 
 ## 1. Repository audit (before Milestone 1)
 
@@ -44,7 +44,7 @@ One Worker, one D1 database, static assets. Chess search never runs on the serve
 |---|---|---|---|
 | D1 | TypeScript, React, bundled with esbuild (changed from Vite in M1: one small script embeds the UI in the Worker) | Matches the spec; one deployable | No hot reload |
 | D2 | D1 only for state; **no Queues** | Browser workers pull jobs, and a leased job table gives atomic claim, retry and expiry. Queues push to consumers, and the free plan allows 10,000 operations/day | Server-side async work outgrows request limits |
-| D3 | **No Durable Objects yet** | D1 writes are serialised, enough for conditional-update leasing | Claim contention or live push is measured to matter |
+| D3 | **No Durable Objects yet** | D1 writes are serialised, enough for conditional-update leasing. Online games ask for news every 1.5 seconds | Claim contention or live push is measured to matter |
 | D4 | **No R2 yet** | Per-game PGN and analysis rows are small. Exports are generated page by page | Any artifact nears 1 MB, or networks over 25 MiB are needed |
 | D5 | **No Workflows** | Experiment progress is derived from job rows | Multi-step orchestration appears (training) |
 | D6 | `chessops` for all rules logic | 0.7 ms warm vs 38 ms for a long game; free-plan CPU limit is 10 ms | GPL-3.0 (see D9) |
@@ -62,6 +62,9 @@ src/shared/    types, job state machine, UCI parser, score normalisation, disagr
 src/api/       router, auth, validation, coordinator, validators
 src/web/       React UI
 src/engine/    Web Worker host and engine adapters (from M2)
+src/cli/       command-line worker
+src/train/     local training and measuring tools
+src/mini/      the student engine
 migrations/    numbered D1 SQL
 public/engines/<build-id>/   pinned engine files + licence + source offer (from M2)
 tests/         unit, integration (local D1), end-to-end (Playwright)
@@ -133,7 +136,7 @@ Built in `src/shared/positions.ts` and `src/api/datasets.ts`. Position key = pie
 
 ## 11. Match statistics (built)
 
-Source: `src/shared/stats.ts`. Games with the same white engine and identical moves count once. The unit is a pair (one opening, both colours); identical pairs count once. A 95% interval (mean ± 1.96 s/√n) needs 10 different pairs with some spread; Elo needs 20 and a score strictly between 0 and 1. No SPRT. Game rules and the server's replay are in `src/shared/game.ts`; openings in `src/shared/openings.ts`.
+Source: `src/shared/stats.ts`. Games with the same white engine and identical moves count once. The unit is a pair (one opening, both colours); identical pairs count once. A 95% interval (mean ± 1.96 s/√n) needs 10 different pairs with some spread; Elo needs 20 and a score strictly between 0 and 1. The sequential test (SPRT) is in `src/shared/sprt.ts`. Game rules and the server's replay are in `src/shared/game.ts`; openings in `src/shared/openings.ts`.
 
 ## 12. Capacity on the free plan (estimates, to be measured)
 

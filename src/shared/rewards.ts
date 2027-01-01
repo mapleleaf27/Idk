@@ -273,9 +273,9 @@ export function playedForReal(times: (number | null)[]): boolean {
 
 export interface Milestone { id: string; name: string; points: number; games?: number; results?: number; description: string }
 export const MILESTONES: Milestone[] = [
-  { id: 'games-1', name: 'First rated game', points: 100, games: 1, description: 'Finish a rated game of at least 20 plies.' },
+  { id: 'games-1', name: 'First rated game', points: 100, games: 1, description: 'Finish a rated game of at least 10 moves by each side.' },
   { id: 'games-10', name: 'Regular', points: 400, games: 10, description: '10 qualifying rated games.' },
-  { id: 'games-50', name: 'Club player', points: 1500, games: 50, description: '50 qualifying rated games.' },
+  { id: 'games-50', name: 'Seasoned player', points: 1500, games: 50, description: '50 qualifying rated games.' },
   { id: 'games-200', name: 'Tournament hall', points: 5000, games: 200, description: '200 qualifying rated games.' },
   { id: 'results-100', name: 'Helper', points: 300, results: 100, description: '100 accepted analysis results from your contributing worker.' },
   { id: 'results-1000', name: 'Volunteer', points: 2000, results: 1000, description: '1,000 accepted analysis results.' },

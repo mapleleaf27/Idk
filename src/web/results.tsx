@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { limitWords } from '../shared/labels.ts';
 import { replay, type SummaryLine } from '../shared/uci.ts';
 import { scoreText } from './analyse.tsx';
 import { Board, Loaded, useLoad, when } from './lib.tsx';
@@ -77,14 +78,14 @@ function ResultView({ r }: { r: Result }) {
           {r.lines.map((l, i) => (
             <section key={l.multipv} className={i === view.line ? 'pv selected' : 'pv'}>
               <h3>{score(l)}</h3>
-              <p className="muted">Depth {l.depth ?? '?'}{l.nodes !== undefined && `, ${l.nodes.toLocaleString()} nodes`}</p>
+              <p className="muted">Depth {l.depth ?? '?'}{l.nodes !== undefined && `, ${l.nodes.toLocaleString('en')} nodes`}</p>
               {l.deeperBound && <p className="muted">A deeper search of this line was unfinished, so the last complete one is shown.</p>}
               <p className="moves">{replay(r.fen, l.pv).plies.map((p, n) => <button key={n} className="link mono" aria-pressed={i === view.line && ply === n + 1} onClick={() => setView({ line: i, ply: n + 1 })}>{p.san}</button>)}</p>
             </section>
           ))}
           <dl className="facts">
             <dt>Position</dt><dd><code>{r.fen}</code></dd>
-            <dt>Limit</dt><dd>{r.limit.value.toLocaleString()} {r.limit.type === 'movetime' ? 'ms' : r.limit.type}</dd>
+            <dt>Limit</dt><dd>{limitWords(r.limit)}</dd>
             <dt>Submitted</dt><dd>{when(r.submittedAt)}</dd>
             {r.environment && <><dt>Worker reported</dt><dd>{r.environment.userAgentFamily}, {r.environment.threads} thread, {(r.environment.wallMs / 1000).toFixed(1)} s</dd></>}
             <dt>Job</dt><dd><code>{r.jobId}</code></dd>
