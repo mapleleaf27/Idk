@@ -153,3 +153,28 @@ def test_training_can_be_centred_on_a_calibrated_vehicle():
     assert cfg.to_dict()["vehicle"]["a0"] == 7.0
     th2, hist = train_es2(cfg, theta0=th, log=lambda s: None)
     assert len(hist) == 1 and np.all(np.isfinite(th2))                  # runs end to end with the fitted vehicle as nominal
+
+
+def test_new_observation_options_are_off_by_default_and_keep_older_random_streams():
+    # hw_const and vel_heading are drawn last, so a recipe that leaves them off samples exactly what it did before
+    a = DRConfig().sample(4, np.random.default_rng(5), 8.0)
+    b = DRConfig(hw_const_p=1.0, vel_heading_p=1.0).sample(4, np.random.default_rng(5), 8.0)
+    assert "vel_heading" not in a and "hw_const" not in a["fdr"]
+    for k in a["vp"]:
+        assert np.array_equal(a["vp"][k], b["vp"][k])
+    for k in a["fdr"]:
+        assert np.array_equal(a["fdr"][k], b["fdr"][k])
+    assert b["vel_heading"].all() and np.isfinite(b["fdr"]["hw_const"]).all()
+
+
+def test_tm2020_style_observation_changes_the_laps_driven():
+    pol = load_any_policy("runs/editions/tm2020/policy_v3.json")
+    sp, th = pol["spec"], np.atleast_2d(pol["theta"])
+    sc = Scenarios.make(2, seed=4)
+    nom = DRConfig(vehicle={}, mu_scale=(1, 1), delay_p=0, obs_noise=0, hw_scale=(1, 1), bias_frac=0)
+    d0 = nom.sample(2, np.random.default_rng(0), 8.0)
+    d1 = replace(nom, vel_heading_p=1.0).sample(2, np.random.default_rng(0), 8.0)
+    dt, hold = sp.decision_dt / 2, 2
+    r0 = rollout_batch(th, 700_001, sp, sc, d0, dt=dt, hold=hold)
+    r1 = rollout_batch(th, 700_001, sp, sc, d1, dt=dt, hold=hold)
+    assert not np.array_equal(r0["time"], r1["time"]) or not np.array_equal(r0["progress"], r1["progress"])
