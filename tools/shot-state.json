@@ -1,6 +1,6 @@
 {
- "it": 8,
- "seed": 5320,
+ "it": 9,
+ "seed": 5360,
  "abSeed": 20208,
  "best": {
   "file": "it4-kill-24.json",
@@ -12,7 +12,10 @@
   "at": 4,
   "gate": 17
  },
- "cur": null,
+ "cur": {
+  "it": 9,
+  "phase": "collect"
+ },
  "accepted": [
   {
    "file": "it4-kill-24.json",
