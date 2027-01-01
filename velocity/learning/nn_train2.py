@@ -102,6 +102,9 @@ class TrainConfig:
     chunks: int = 1                          # split each track's population into this many worker tasks, so more than
                                              # tracks_per_gen cores can be used (strong PCs). Results depend on `chunks`
                                              # (obs-noise streams are per task) but never on `workers`; 1 = previous behaviour
+    val_dr: DRConfig | None = None           # conditions the validation laps (which pick the returned weights) are driven in;
+                                             # None = nominal. Set it when training under an observation the deployed game always
+                                             # has (e.g. vel_heading for TM2020), or the weights are picked for a view never seen
 
     def to_dict(self):
         d = asdict(self); d["spec"] = self.spec.to_dict()
@@ -373,7 +376,7 @@ def train_es2(cfg: TrainConfig, theta0=None, checkpoint=None, log=print):
                         hard.remove(key)
             if (g + 1) % cfg.val_every == 0 or g == cfg.generations - 1:
                 v = evaluate_policy(theta, spec, keys_for(cfg.val_seeds, cfg.track_gen), S=4, seed=9001, dt=cfg.dt, hold=cfg.hold, contact_w=cfg.contact_w, vp=cfg.vehicle,
-                                    recover=cfg.recover, sim_mod=cfg.sim_mod)
+                                    recover=cfg.recover, sim_mod=cfg.sim_mod, dr=cfg.val_dr)
                 score = val_score(v)
                 hist.append({"gen": g + 1, "train_finish": fin, "val": v, "val_score": score, "wall_s": time.time() - t0,
                              "failures": dict(fails), "hard_pool": len(hard)})

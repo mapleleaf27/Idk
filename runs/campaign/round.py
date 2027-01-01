@@ -68,7 +68,9 @@ def cfg_for(seed, workers):
     return TrainConfig(spec=SPEC, generations=A.gens, popsize=A.pop, tracks_per_gen=4, scenarios=2, contact_w=4.0, dt=E["dt"], hold=E["hold"],
                        workers=workers, seed=A.seed_offset + seed, vehicle=VP, recover=True, schedule="cosine",
                        dr=replace(E["train_dr"](), vel_heading_p=1.0) if A.vel_heading else E["train_dr"](),
-                       lr=A.lr, sigma=A.sigma)
+                       lr=A.lr, sigma=A.sigma,
+                       val_dr=DRConfig(vehicle={}, mu_scale=(1, 1), wall_fric=(VP.wall_fric, VP.wall_fric), delay_p=0.0, obs_noise=0.0,
+                                       hw_scale=(1, 1), bias_frac=0.0, vel_heading_p=1.0) if A.vel_heading else None)
 
 
 def train(job):

@@ -178,3 +178,15 @@ def test_tm2020_style_observation_changes_the_laps_driven():
     r0 = rollout_batch(th, 700_001, sp, sc, d0, dt=dt, hold=hold)
     r1 = rollout_batch(th, 700_001, sp, sc, d1, dt=dt, hold=hold)
     assert not np.array_equal(r0["time"], r1["time"]) or not np.array_equal(r0["progress"], r1["progress"])
+
+
+def test_validation_can_be_driven_under_the_training_observation():
+    # the weights train_es2 returns are picked by validation, so validation must see what the deployed game shows
+    sp = PolicySpec(hidden=(8,), action_mode="digital")
+    nom = DRConfig(vehicle={}, mu_scale=(1, 1), delay_p=0, obs_noise=0, hw_scale=(1, 1), bias_frac=0)
+    base = dict(spec=sp, generations=2, popsize=4, tracks_per_gen=1, scenarios=1, val_every=1, val_seeds=(600_000,), seed=3)
+    _, h0 = train_es2(TrainConfig(**base), log=lambda s: None)
+    _, h1 = train_es2(TrainConfig(**base, val_dr=replace(nom, vel_heading_p=1.0)), log=lambda s: None)
+    _, h2 = train_es2(TrainConfig(**base, val_dr=None), log=lambda s: None)
+    assert [g["val"] for g in h0] == [g["val"] for g in h2]
+    assert [g["val"] for g in h0] != [g["val"] for g in h1]
