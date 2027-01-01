@@ -1,7 +1,7 @@
 {
- "it": 12,
- "seed": 5480,
- "abSeed": 20304,
+ "it": 16,
+ "seed": 5640,
+ "abSeed": 20496,
  "best": {
   "file": "it4-kill-24.json",
   "selfFile": "it4-self.json",
@@ -13,8 +13,18 @@
   "gate": 17
  },
  "cur": {
-  "it": 12,
-  "phase": "collect"
+  "it": 16,
+  "phase": "gate",
+  "cand": {
+   "file": "it16-kill-24.json",
+   "selfFile": "it16-self.json",
+   "auc": 0.8105,
+   "shape": "24",
+   "q": 0.97,
+   "shotAdd": 0.1011
+  },
+  "s1": 14,
+  "s2": 7
  },
  "accepted": [
   {
@@ -144,6 +154,49 @@
    "q": 0.97,
    "shotAdd": 0.1387,
    "s1": -2
+  },
+  {
+   "it": 12,
+   "file": "it12-kill-32x16.json",
+   "selfFile": "it12-self.json",
+   "auc": 0.8073,
+   "shape": "32,16",
+   "q": 0.97,
+   "shotAdd": 0.1523,
+   "s1": 14,
+   "s2": 2,
+   "gate": -18
+  },
+  {
+   "it": 13,
+   "file": "it13-kill-24.json",
+   "selfFile": "it13-self.json",
+   "auc": 0.811,
+   "shape": "24",
+   "q": 0.985,
+   "shotAdd": 0.235,
+   "s1": 14,
+   "s2": -8
+  },
+  {
+   "it": 14,
+   "file": "it14-kill-48x24.json",
+   "selfFile": "it14-self.json",
+   "auc": 0.7936,
+   "shape": "48,24",
+   "q": 0.94,
+   "shotAdd": 0.1134,
+   "s1": 8
+  },
+  {
+   "it": 15,
+   "file": "it15-kill-32x16.json",
+   "selfFile": "it15-self.json",
+   "auc": 0.8077,
+   "shape": "32,16",
+   "q": 0.97,
+   "shotAdd": 0.1281,
+   "s1": 6
   }
  ]
 }

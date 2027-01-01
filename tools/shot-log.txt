@@ -66,3 +66,32 @@
 2027-01-01T08:12 iteration 11: kill network 128,64 (AUC 0.8096), extra shots for the top 3% of passed-up chances (score 0.1387): stage 1 -2 (45/50 vs 44/47) rejected
 2027-01-01T08:12 chunk done (resume to continue)
 2027-01-01T11:13 start: stop 2027-01-04T08:00:00.000Z, best {"file":"it4-kill-24.json","selfFile":"it4-self.json","auc":0.8261,"shape":"24","q":0.97,"shotAdd":0.0162,"at":4,"gate":17}
+2027-01-01T11:26 iteration 12: collected 40 matches with the best brain on
+2027-01-01T11:27   kill network 32,16: held-out AUC 0.8073 on 160071 shots (1795 kills)
+2027-01-01T11:28   kill network 64,32: held-out AUC 0.7964 on 160071 shots (1795 kills)
+2027-01-01T11:28   own-shell network: held-out AUC 0.5605 (189 own-shell deaths)
+2027-01-01T11:32 iteration 12: kill network 32,16 (AUC 0.8073), extra shots for the top 3% of passed-up chances (score 0.1523): stage 1 +14 (51/46 vs 37/46), checking fresh matches
+2027-01-01T11:36 iteration 12: stage 2 +2 (51/53 vs 44/48), final gate vs the original bots
+2027-01-01T11:44 iteration 12: gate vs original -18 (45/48 vs 43/52; 35/50 vs 56/47) rejected
+2027-01-01T11:55 iteration 13: collected 40 matches with the best brain on
+2027-01-01T11:56   kill network 24: held-out AUC 0.811 on 173211 shots (1942 kills)
+2027-01-01T11:57   kill network 64,32,16: held-out AUC 0.7943 on 173211 shots (1942 kills)
+2027-01-01T11:57   own-shell network: held-out AUC 0.5845 (206 own-shell deaths)
+2027-01-01T12:01 iteration 13: kill network 24 (AUC 0.811), extra shots for the top 1.5% of passed-up chances (score 0.235): stage 1 +14 (43/41 vs 33/45), checking fresh matches
+2027-01-01T12:05 iteration 13: stage 2 -8 (51/58 vs 55/54) rejected
+2027-01-01T12:20 iteration 14: collected 40 matches with the best brain on
+2027-01-01T12:20   kill network 48,24: held-out AUC 0.7936 on 187049 shots (2091 kills)
+2027-01-01T12:23   kill network 128,64: held-out AUC 0.7923 on 187049 shots (2091 kills)
+2027-01-01T12:23   own-shell network: held-out AUC 0.6014 (219 own-shell deaths)
+2027-01-01T12:28 iteration 14: kill network 48,24 (AUC 0.7936), extra shots for the top 6% of passed-up chances (score 0.1134): stage 1 8 (50/50 vs 36/44) rejected
+2027-01-01T12:41 iteration 15: collected 40 matches with the best brain on
+2027-01-01T12:41   kill network 32,16: held-out AUC 0.8077 on 200802 shots (2236 kills)
+2027-01-01T12:43   kill network 64,32: held-out AUC 0.803 on 200802 shots (2236 kills)
+2027-01-01T12:43   own-shell network: held-out AUC 0.6219 (238 own-shell deaths)
+2027-01-01T12:48 iteration 15: kill network 32,16 (AUC 0.8077), extra shots for the top 3% of passed-up chances (score 0.1281): stage 1 6 (41/42 vs 37/44) rejected
+2027-01-01T12:59 iteration 16: collected 40 matches with the best brain on
+2027-01-01T12:59   kill network 24: held-out AUC 0.8105 on 215099 shots (2377 kills)
+2027-01-01T13:01   kill network 64,32,16: held-out AUC 0.7943 on 215099 shots (2377 kills)
+2027-01-01T13:01   own-shell network: held-out AUC 0.6061 (261 own-shell deaths)
+2027-01-01T13:05 iteration 16: kill network 24 (AUC 0.8105), extra shots for the top 3% of passed-up chances (score 0.1011): stage 1 +14 (54/51 vs 38/49), checking fresh matches
+2027-01-01T13:09 iteration 16: stage 2 +7 (50/50 vs 44/51), final gate vs the original bots
