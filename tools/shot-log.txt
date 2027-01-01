@@ -23,3 +23,4 @@
 2026-12-29T04:53 iteration 4: stage 2 +8 (51/50 vs 40/47), final gate vs the original bots
 2026-12-29T05:02 iteration 4: ACCEPTED kill network 24 (AUC 0.8261), extra shots for the top 3% of passed-up chances (score 0.0162): vs original +17 (44/50 vs 43/53; 50/46 vs 37/46)
 2026-12-29T05:02 chunk done (resume to continue)
+2027-01-01T04:45 start: stop 2027-01-04T08:00:00.000Z, best {"file":"it4-kill-24.json","selfFile":"it4-self.json","auc":0.8261,"shape":"24","q":0.97,"shotAdd":0.0162,"at":4,"gate":17}
