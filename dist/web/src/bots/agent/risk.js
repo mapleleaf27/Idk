@@ -52,10 +52,21 @@ export function riskFeatures(pl, x, y, k, nav, out = new Float64Array(RISK_FEATU
   return out;
 }
 
-// Small MLP: RISK_FEATURES -> hidden (tanh) -> 1 (sigmoid).
+// MLP: either { layers: [{ w, b }...], mu, sd } (tanh hidden layers, sigmoid output) or the older one-layer shape.
 export function riskPredict(f, m = RISK_MODEL) {
   if (!m || m.mu.length !== f.length) return 0;
-  const { w1, b1, w2, b2, mu, sd } = m, H = b1.length, F = f.length;
+  const F = f.length, mu = m.mu, sd = m.sd;
+  if (m.layers) {
+    let x = m.buf0 || (m.buf0 = new Float64Array(F));
+    for (let j = 0; j < F; j++) x[j] = (f[j] - mu[j]) / sd[j];
+    for (let l = 0; l < m.layers.length; l++) {
+      const L = m.layers[l], n = L.b.length, nIn = x.length, y = L.buf || (L.buf = new Float64Array(n)), last = l === m.layers.length - 1;
+      for (let h = 0; h < n; h++) { let a = L.b[h]; const o = h * nIn; for (let j = 0; j < nIn; j++) a += L.w[o + j] * x[j]; y[h] = last ? a : Math.tanh(a); }
+      x = y;
+    }
+    return 1 / (1 + Math.exp(-x[0]));
+  }
+  const { w1, b1, w2, b2 } = m, H = b1.length;
   let z = b2;
   for (let h = 0; h < H; h++) {
     let a = b1[h];

@@ -538,3 +538,20 @@ The planner can add wLearn * risk to the escape candidates (P.wLearn, default of
 A/B, Untouchable, roulette + maxed, half the seats: 1000 -6, 3000 -1, 8000 +12 then 0, 20000 +3 then -3
 (56 matches; deaths 52 vs 52 in the last 16). No reliable gain, so it ships switched off.
 Also tried and dropped: preferring plans with more surviving controls in packed arenas (33/42 vs 42/37).
+
+## Round 40: learned shot selection (trained by self-play)
+
+`src/bots/agent/shotlearn.js` describes a plain-bullet fire decision with 20 features (the shot evaluator's hit chance and
+timing, bounces, clutter, own shells nearby, range, line of sight, target speed and facing, ammo, shell/tank speed,
+shells in the air, own danger, escape count, shield, enemies left, the rule's threshold, whether the rule fires).
+`tools/learn-shot.mjs` records every fired shell with what it did (killed an enemy / its owner); bots also take 0.8% of
+the chances the rule passes up, so the data covers them. `tools/shot-rl.mjs` is the loop: collect 40 matches, fit a
+kill network and an own-shell network (`learn-risk.mjs fit`), pick the extra-shot threshold as a quantile of passed-up
+chances, then the same gates as rl.mjs (16 matches > +8, 16 fresh > 0, 32 vs the original bots > 0).
+
+The brain can only ADD shots the hand-tuned rule passes up: it never stops a shot. Iteration 4 (kill network 20-24-1,
+held-out AUC 0.83, extra shots for the top 3% of passed-up chances) passed: +29, +8, +17 vs the original bots, then a
+64-match validation on fresh seeds +33 (192 kills / 187 deaths vs 162 / 190; own-shell deaths 12 vs 11). It is on for
+Insane and Untouchable (`LEARNED_SHOT` in `shot-model.js`); lower difficulties are unchanged.
+
+The danger network (Round 39) stays off: 18 loop iterations, none passed (stage-1 average about -2).
