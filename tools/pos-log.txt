@@ -41,3 +41,18 @@
 2027-01-02T01:12 iteration 7: gate vs shipped -25 (44/53 vs 45/46; 41/53 vs 55/50) rejected
 2027-01-02T01:12 chunk done (resume to continue)
 2027-01-02T03:20 start: stop 2027-01-04T08:00:00.000Z, best none (original bots)
+2027-01-02T03:36 iteration 8: collected 40 matches with the shipped bots
+2027-01-02T03:39   kill network 48,24: held-out AUC 0.7186 on 621579 positions (24552 kills)
+2027-01-02T03:50   kill network 128,64: held-out AUC 0.7219 on 621579 positions (24552 kills)
+2027-01-02T03:51   death network: held-out AUC 0.8323 (12829 deaths)
+2027-01-02T03:56 iteration 8: kill network 128,64 (AUC 0.7219), weight 3000, death penalty 1: stage 1 -6 (42/49 vs 49/50) rejected
+2027-01-02T04:11 iteration 9: collected 40 matches with the shipped bots
+2027-01-02T04:13   kill network 32,16: held-out AUC 0.7101 on 623947 positions (24370 kills)
+2027-01-02T04:17   kill network 64,32: held-out AUC 0.7125 on 623947 positions (24370 kills)
+2027-01-02T04:18   death network: held-out AUC 0.8393 (12886 deaths)
+2027-01-02T04:23 iteration 9: kill network 64,32 (AUC 0.7125), weight 100, death penalty 1: stage 1 -4 (42/48 vs 44/46) rejected
+2027-01-02T04:36 iteration 10: collected 40 matches with the shipped bots
+2027-01-02T04:37   kill network 24: held-out AUC 0.7131 on 619512 positions (24268 kills)
+2027-01-02T04:42   kill network 64,32,16: held-out AUC 0.7077 on 619512 positions (24268 kills)
+2027-01-02T04:43   death network: held-out AUC 0.8491 (12891 deaths)
+2027-01-02T04:48 iteration 10: kill network 24 (AUC 0.7131), weight 10000, death penalty 0: stage 1 5 (50/51 vs 40/46) rejected
