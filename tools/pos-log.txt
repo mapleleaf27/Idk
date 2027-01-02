@@ -56,3 +56,6 @@
 2027-01-02T04:42   kill network 64,32,16: held-out AUC 0.7077 on 619512 positions (24268 kills)
 2027-01-02T04:43   death network: held-out AUC 0.8491 (12891 deaths)
 2027-01-02T04:48 iteration 10: kill network 24 (AUC 0.7131), weight 10000, death penalty 0: stage 1 5 (50/51 vs 40/46) rejected
+2027-01-02T05:04 iteration 11: collected 40 matches with the shipped bots
+2027-01-02T05:07   kill network 48,24: held-out AUC 0.7003 on 621763 positions (24964 kills)
+2027-01-02T05:18   kill network 128,64: held-out AUC 0.6975 on 621763 positions (24964 kills)

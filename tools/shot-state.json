@@ -1,7 +1,7 @@
 {
  "it": 16,
  "seed": 5640,
- "abSeed": 20496,
+ "abSeed": 20512,
  "best": {
   "file": "it4-kill-24.json",
   "selfFile": "it4-self.json",
