@@ -21,3 +21,23 @@
 2027-01-01T18:06 iteration 4: kill network 24 (AUC 0.6879), weight 10000, death penalty 2: stage 1 6 (34/33 vs 37/42) rejected
 2027-01-01T18:06 chunk done (resume to continue)
 2027-01-01T23:24 start: stop 2027-01-04T08:00:00.000Z, best none (original bots)
+2027-01-01T23:39 iteration 5: collected 40 matches with the shipped bots
+2027-01-01T23:42   kill network 48,24: held-out AUC 0.7154 on 604725 positions (24698 kills)
+2027-01-01T23:53   kill network 128,64: held-out AUC 0.7123 on 604725 positions (24698 kills)
+2027-01-01T23:55   death network: held-out AUC 0.8572 (12630 deaths)
+2027-01-02T00:00 iteration 5: kill network 48,24 (AUC 0.7154), weight 600, death penalty 2: stage 1 0 (45/48 vs 46/49) rejected
+2027-01-02T00:13 iteration 6: collected 40 matches with the shipped bots
+2027-01-02T00:15   kill network 32,16: held-out AUC 0.7018 on 603171 positions (25211 kills)
+2027-01-02T00:19   kill network 64,32: held-out AUC 0.7035 on 603171 positions (25211 kills)
+2027-01-02T00:21   death network: held-out AUC 0.844 (12834 deaths)
+2027-01-02T00:26 iteration 6: kill network 64,32 (AUC 0.7035), weight 1000, death penalty 0.5: stage 1 +9 (49/49 vs 39/48), checking fresh matches
+2027-01-02T00:31 iteration 6: stage 2 -12 (40/50 vs 46/44) rejected
+2027-01-02T00:45 iteration 7: collected 40 matches with the shipped bots
+2027-01-02T00:46   kill network 24: held-out AUC 0.7241 on 608557 positions (25121 kills)
+2027-01-02T00:51   kill network 64,32,16: held-out AUC 0.7085 on 608557 positions (25121 kills)
+2027-01-02T00:52   death network: held-out AUC 0.85 (12875 deaths)
+2027-01-02T00:57 iteration 7: kill network 24 (AUC 0.7241), weight 300, death penalty 0.5: stage 1 +15 (48/43 vs 40/50), checking fresh matches
+2027-01-02T01:02 iteration 7: stage 2 +4 (50/50 vs 49/53), final gate vs the shipped game
+2027-01-02T01:12 iteration 7: gate vs shipped -25 (44/53 vs 45/46; 41/53 vs 55/50) rejected
+2027-01-02T01:12 chunk done (resume to continue)
+2027-01-02T03:20 start: stop 2027-01-04T08:00:00.000Z, best none (original bots)
