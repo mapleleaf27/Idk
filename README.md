@@ -17,7 +17,7 @@ proposed improvement is worth: `docs/ENGINES.md`.
 
 ```
 pip install -e .[dev]      # numpy + scipy (+pytest)
-python -m pytest -q        # 171 tests, ~6 min on 1 core; `-n 4` with pytest-xdist
+python -m pytest -q        # 175 tests, ~10 min on 1 core; `-n 4` with pytest-xdist
 python -m velocity report  # integration limits (phase 1.1)
 python -m velocity tricks  # technique research catalogue
 python -m velocity audit cut|jump|tech

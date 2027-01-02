@@ -44,7 +44,7 @@ velocity doctor
 ## Step 4: training on the laptop (optional; good defaults are included)
 The included AIs (simulator-trained):
 - TMNF: `runs\editions\tmnf\policy_v2.json`
-- TM2020: `runs\editions\tm2020\policy_v3.json`
+- TM2020: `runs\editions\tm2020\policy_v4.json`
 
 To train your own with the best recipe found so far:
 ```
@@ -94,8 +94,9 @@ Then:
    - To check a value, look at the narrowest part of the road in the game and guess how far it is from your line to the wall.
    - On maps you don't know, start at 4 to 5.
    - If the AI keeps hitting walls, record again with a smaller value.
-   In a dry run over the simulator (TM2020, track 700001, road half-width 5.6 to 11.4 m), the AI finished with
-   `--halfw 4` but crashed with 5, 6 and 8.
+   In a dry run over the simulator (TM2020, track 700001, road half-width 5.6 to 11.4 m), the old TM2020 AI (`policy_v3`)
+   finished with `--halfw 4` but crashed with 5, 6 and 8. The cause was mostly that TM2020 gives no heading (see Step 7).
+   The current default `policy_v4` finished 3/3 laps at each of 4, 6 and 8 there. Start cautious anyway.
 4. **AI laps:**
    `velocity --edition tmnf real-run runs\editions\tmnf\policy_v2.json --frame runs\real\frame.json --route runs\real\route.json --laps 10 --label first`
 5. **Compare with the simulator:** `velocity real-compare runs\real\<new folder>_first`
@@ -160,7 +161,7 @@ Then use the same sequence as TMNF, with `--edition tm2020` and the TM2020 AI:
 ```
 velocity --edition tm2020 real-probe  --out runs\real\frame2020.json
 velocity --edition tm2020 real-record --frame runs\real\frame2020.json --halfw 4 --out runs\real\route2020.json
-velocity --edition tm2020 real-run runs\editions\tm2020\policy_v3.json --frame runs\real\frame2020.json --route runs\real\route2020.json --laps 10 --label first
+velocity --edition tm2020 real-run runs\editions\tm2020\policy_v4.json --frame runs\real\frame2020.json --route runs\real\route2020.json --laps 10 --label first
 ```
 Notes:
 - **Never train (`learn2`) while TM2020 is being driven by the engine.** It runs in real time, so a busy CPU makes it react
@@ -168,8 +169,9 @@ Notes:
 - TM2020 runs in **real time**, so lap times are wall-clock estimates. The game's own time on the end screen is the
   official number; write it down.
 - Keep the game window in focus and do not touch the controller while the engine drives.
-- If clean laps are slower with `policy_v3.json` than with the older `runs\editions\tm2020\policy.json`, use the older
-  one. The v3 gain was robustness, not raw speed.
+- The TM2020 plugin reports no heading, so the engine uses the direction of travel and the AI sees no sideways slip.
+  `policy_v4.json` is trained on that view. `policy_v3.json` was not: on wide routes in the dry run it stalled at about 10 s.
+  If v4 misbehaves, try `policy_v3.json` with `--halfw 4` and report which worked. Both results so far are simulator-only.
 
 ## Step 8: send the results back
 Zip `runs\real\` and send it with everything Command Prompt printed, especially errors. Include `frame*.json` and

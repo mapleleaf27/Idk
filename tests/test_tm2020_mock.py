@@ -89,22 +89,29 @@ def test_passive_record_never_touches_the_pad():
         stop.set(); m.stop = True; g.close()
 
 
-def test_tm2020_default_policy_finishes_on_mock():
-    """Regression for two bugs found in dry runs:
+@pytest.mark.parametrize("halfw", [None, 8.0])
+def test_tm2020_default_policy_finishes_on_mock(halfw):
+    """Regression for three problems found in dry runs:
     1. the mock drove a different car than the policies were trained on (no reverse, no exact rotation);
-    2. the velocity was a two-point difference whose arrival-time jitter swung speed by about 30%.
-    Both made the default TM2020 policy crash and stall on the mock."""
+    2. the velocity was a two-point difference whose arrival-time jitter swung speed by about 30%;
+    3. the plugin gives no heading, so the policy sees heading = direction of travel and zero slip. policy_v3 (trained on the
+       true heading) stalled at about 10 s with a wide recorded route (--halfw 6 or 8); policy_v4 is trained on that view.
+    Each made the default TM2020 policy crash and stall on the mock."""
     from velocity.integration.real_run import run_laps
     from velocity.policy_api import NNPolicy
     from velocity.learning.nn_train2 import track_for
+    from velocity.track.route import Route
+    from velocity import editions
     w, r, _ = track_for(700001)
+    if halfw is not None:                          # like a route recorded with a fixed --halfw
+        r = Route(r.name, r.pts.copy(), np.full(len(r.pts), halfw), r.flags.copy(), r.ds)
     clock, pad = ScaledClock(1.0), MockPad()      # real time: at 4x, a loaded CPU (parallel tests) delays decisions 4x more
     m = MockGrabDataPlugin(w, pad, clock); m.start()
     psi0 = float(np.arctan2(*(r.pts[3] - r.pts[0])[::-1]))
     g = TM2020Game(GrabDataClient(port=m.port, clock=clock), pad=pad, frame=GameFrame(mirror=True, probed=True), environment="mock",
                    initial_heading=psi0, max_race_s=90.0, period_s=0.05)
     try:
-        res = run_laps(g, NNPolicy("runs/editions/tm2020/policy_v3.json", r).ctl, laps=1, log=lambda s: None)
+        res = run_laps(g, NNPolicy(editions.get("tm2020").policy, r).ctl, laps=1, log=lambda s: None)
     finally:
         m.stop = True; g.close()
     if not res[0]["finished"] and m.max_burst > 4:        # > 40 ms of physics with stale inputs: the CPU was too loaded

@@ -196,3 +196,5 @@ New:
   `round.py --vel-heading`. Both are off by default and keep older random streams (tested).
 - Fix: `TrainConfig.val_dr`. Validation can now be driven under the training observation. Before, a TM2020-style run
   returned weights picked with the true heading (seed 1 of tm2020_velhead was returned from generation 10).
+- TM2020 default is now `policy_v4`, trained and validated on the TM2020 observation. It beat v3 on 64 fresh tracks and finishes on
+  wide recorded routes where v3 stalled (mock). Regression test added. Simulator/mock only.

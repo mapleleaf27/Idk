@@ -545,7 +545,7 @@ Round 2 (pre-registered confirmation), new tracks 700512-700523:
   - Policies are trained on exact centre lines and widths, so an imprecise reference is a real sim-to-real risk.
     A training fix (route randomisation) is the next experiment.
 
-## TM2020 sees no heading: training on the real observation (sim; in progress)
+## TM2020 sees no heading: training on the real observation (sim; v4 promoted)
 The TM2020 plugin reports position and speed but not which way the car points. The engine therefore uses the direction of travel as the heading. The AI then always reads zero sideways slip, and its turn rate comes from changes in that direction.
 `DRConfig(vel_heading_p=1)` reproduces this in training and evaluation.
 
@@ -573,4 +573,24 @@ The candidate had more DNFs in two conditions, so the rule keeps v3.
 - Seed 0 was returned from generation 40 of 300.
 
 `TrainConfig.val_dr` now lets validation use the training observation, and `--vel-heading` sets it. The default (`None`) is unchanged.
-Retrain **tm2020_velhead2**: seed offset 40; pre-registered fresh tracks 700596-700659. Its verdict will be added here.
+Retrain **tm2020_velhead2**: seed offset 40; pre-registered fresh tracks 700596-700659. **PROMOTE → `tm2020/policy_v4`**.
+- Selection: s1 finished 21/21 test tracks (26.49 s); s0 finished 20/21 (25.38 s). The rule ranks finishes first, so s1 was picked.
+
+Both policies observing like TM2020:
+
+| Condition | v4 − v3 | DNF only v4 / v3 |
+|---|---|---|
+| nominal | **−0.85 s [−1.82, −0.01]** | 1 / 1 |
+| latency | **−0.73 s [−1.43, −0.07]** | 2 / 2 |
+| harsh walls | −0.77 s [−1.69, +0.16] | 1 / 6 |
+
+On the TM2020 mock (real time, recorded routes of track 700001, 3 laps each):
+
+| Policy | `--halfw 4` | `--halfw 6` | `--halfw 8` |
+|---|---|---|---|
+| v4 | 3/3 (32.3-35.4 s) | 3/3 (29.8-32.6 s) | 3/3 (30.0-32.8 s) |
+| v3 | 3/3 (earlier run) | 0/3 earlier, 0/2 rerun (stall at ~10.2 s) | 0/3 earlier, 0/2 rerun (stall at ~10.2 s) |
+
+`tests/test_tm2020_mock.py` now also drives the default TM2020 policy with a constant half-width of 8 m. That test fails with v3.
+
+Status: tested in sim and on the mock only. **Not verified on the real game.** v3 and v1 are kept.
